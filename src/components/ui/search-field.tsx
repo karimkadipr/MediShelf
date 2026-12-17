@@ -1,0 +1,55 @@
+import { Pressable, StyleSheet, TextInput, View } from 'react-native';
+
+import { Icon } from '@/components/ui/icon';
+import { Radius, Spacing } from '@/constants/theme';
+import { useTheme } from '@/hooks/use-theme';
+
+type SearchFieldProps = {
+  value: string;
+  onChangeText: (text: string) => void;
+  placeholder?: string;
+};
+
+export function SearchField({ value, onChangeText, placeholder = 'Search' }: SearchFieldProps) {
+  const theme = useTheme();
+  return (
+    <View style={[styles.container, { backgroundColor: theme.surfaceAlt }]}>
+      <Icon name="search" size={18} color="textTertiary" />
+      <TextInput
+        value={value}
+        onChangeText={onChangeText}
+        placeholder={placeholder}
+        placeholderTextColor={theme.textTertiary}
+        style={[styles.input, { color: theme.text }]}
+        autoCorrect={false}
+        autoCapitalize="none"
+        returnKeyType="search"
+        clearButtonMode="never"
+        accessibilityLabel={placeholder}
+      />
+      {value.length > 0 && (
+        <Pressable
+          onPress={() => onChangeText('')}
+          hitSlop={10}
+          accessibilityRole="button"
+          accessibilityLabel="Clear search"
+        >
+          <Icon name="clear" size={18} color="textTertiary" />
+        </Pressable>
+      )}
+    </View>
+  );
+}
+
+const styles = StyleSheet.create({
+  container: {
+    flex: 1,
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: Spacing.sm,
+    height: 44,
+    borderRadius: Radius.md,
+    paddingHorizontal: Spacing.md,
+  },
+  input: { flex: 1, fontSize: 16, paddingVertical: 0, height: '100%' },
+});
