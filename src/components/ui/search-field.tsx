@@ -1,7 +1,7 @@
 import { Pressable, StyleSheet, TextInput, View } from 'react-native';
 
 import { Icon } from '@/components/ui/icon';
-import { Radius, Spacing } from '@/constants/theme';
+import { ControlHeight, Radius, Spacing } from '@/constants/theme';
 import { useTheme } from '@/hooks/use-theme';
 
 type SearchFieldProps = {
@@ -14,23 +14,25 @@ export function SearchField({ value, onChangeText, placeholder = 'Search' }: Sea
   const theme = useTheme();
   return (
     <View style={[styles.container, { backgroundColor: theme.surfaceAlt }]}>
-      <Icon name="search" size={18} color="textTertiary" />
+      <Icon name="search" size={18} color="textSecondary" />
       <TextInput
         value={value}
         onChangeText={onChangeText}
         placeholder={placeholder}
         placeholderTextColor={theme.textTertiary}
         style={[styles.input, { color: theme.text }]}
+        selectionColor={theme.focus}
         autoCorrect={false}
         autoCapitalize="none"
         returnKeyType="search"
         clearButtonMode="never"
+        maxFontSizeMultiplier={1.4}
         accessibilityLabel={placeholder}
       />
       {value.length > 0 && (
         <Pressable
           onPress={() => onChangeText('')}
-          hitSlop={10}
+          hitSlop={12}
           accessibilityRole="button"
           accessibilityLabel="Clear search"
         >
@@ -47,7 +49,7 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     alignItems: 'center',
     gap: Spacing.sm,
-    height: 44,
+    height: ControlHeight.md,
     borderRadius: Radius.md,
     paddingHorizontal: Spacing.md,
   },

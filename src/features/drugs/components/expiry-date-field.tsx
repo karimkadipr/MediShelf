@@ -1,12 +1,14 @@
 import { DateTimePicker } from '@expo/ui/community/datetime-picker';
 import { useState } from 'react';
 import { Modal, Platform, Pressable, StyleSheet, View } from 'react-native';
+import Animated, { FadeIn, ZoomIn } from 'react-native-reanimated';
 
 import { Button } from '@/components/ui/button';
 import { Icon } from '@/components/ui/icon';
 import { Text } from '@/components/ui/text';
-import { FieldLabel, FieldMessage } from '@/components/ui/text-field';
-import { Radius, Spacing } from '@/constants/theme';
+import { FieldShell } from '@/components/ui/text-field';
+import { Radius, Spacing, type ThemeColor } from '@/constants/theme';
+import { STATUS_TONES } from '@/features/drugs/components/status-pill';
 import { useToday } from '@/features/drugs/hooks';
 import { describeExpiry, getDrugStatus } from '@/features/drugs/status';
 import { addDays, formatDate, parseISODate, toISODate } from '@/lib/dates';
@@ -30,8 +32,8 @@ export function ExpiryDateField({ value, onChange, error }: ExpiryDateFieldProps
   const status = value
     ? getDrugStatus({ name: '', expirationDate: value, quantity: 999 }, today)
     : null;
-  const hintColor =
-    status === 'expired' ? 'danger' : status === 'expiringSoon' ? 'warning' : 'textSecondary';
+  const hintColor: ThemeColor =
+    status === 'expired' || status === 'expiringSoon' ? STATUS_TONES[status].fg : 'textSecondary';
 
   const openPicker = () => {
     setDraft(initial);
@@ -39,42 +41,34 @@ export function ExpiryDateField({ value, onChange, error }: ExpiryDateFieldProps
   };
 
   return (
-    <View style={styles.wrapper}>
-      <FieldLabel label="Expiration date" required />
-      <Pressable
+    <>
+      <FieldShell
+        label="Expiration date"
+        error={error}
+        focused={open}
         onPress={openPicker}
-        accessibilityRole="button"
         accessibilityLabel={`Expiration date, ${value ? formatDate(value) : 'not set'}`}
         accessibilityHint="Opens a date picker"
-        style={({ pressed }) => [
-          styles.field,
-          {
-            backgroundColor: theme.surface,
-            borderColor: error ? theme.danger : open ? theme.primary : theme.border,
-          },
-          pressed && { opacity: 0.8 },
-        ]}
+        hint={
+          value ? (
+            <Text variant="footnote" color={hintColor}>
+              {describeExpiry(value, today)}
+            </Text>
+          ) : undefined
+        }
+        trailing={<Icon name="calendar" size={20} color="textSecondary" />}
       >
-        <Icon name="calendar" size={20} color="textSecondary" />
         <Text variant="body" color={value ? 'text' : 'textTertiary'} style={styles.value}>
-          {value ? formatDate(value) : 'Select date'}
+          {value ? formatDate(value) : 'Choose a date'}
         </Text>
-        <Icon name="chevronDown" size={16} color="textTertiary" />
-      </Pressable>
-      {value && !error ? (
-        <Text variant="footnote" color={hintColor}>
-          {describeExpiry(value, today)}
-        </Text>
-      ) : (
-        <FieldMessage error={error} />
-      )}
+      </FieldShell>
 
       {open && Platform.OS === 'android' && (
         <DateTimePicker
           value={draft}
           mode="date"
           presentation="dialog"
-          accentColor={theme.primary}
+          accentColor={theme.text}
           onValueChange={(_, date) => {
             setOpen(false);
             onChange(toISODate(date));
@@ -91,15 +85,19 @@ export function ExpiryDateField({ value, onChange, error }: ExpiryDateFieldProps
           onRequestClose={() => setOpen(false)}
           supportedOrientations={['portrait', 'landscape']}
         >
-          <Pressable
-            style={[styles.backdrop, { backgroundColor: theme.backdrop }]}
-            onPress={() => setOpen(false)}
-            accessibilityLabel="Close date picker"
-          >
-            <Pressable
-              onPress={() => {}}
-              accessible={false}
-              style={[styles.sheet, { backgroundColor: theme.surface }]}
+          <View style={styles.root}>
+            <Animated.View entering={FadeIn.duration(180)} style={StyleSheet.absoluteFill}>
+              <Pressable
+                style={[StyleSheet.absoluteFill, { backgroundColor: theme.backdrop }]}
+                onPress={() => setOpen(false)}
+                accessibilityRole="button"
+                accessibilityLabel="Close date picker"
+              />
+            </Animated.View>
+            <Animated.View
+              entering={ZoomIn.duration(180)}
+              accessibilityViewIsModal
+              style={[styles.card, { backgroundColor: theme.surface }]}
             >
               <Text variant="headline" align="center">
                 Expiration date
@@ -108,12 +106,12 @@ export function ExpiryDateField({ value, onChange, error }: ExpiryDateFieldProps
                 value={draft}
                 mode="date"
                 display="inline"
-                accentColor={theme.primary}
+                accentColor={theme.text}
                 themeVariant={isDark ? 'dark' : 'light'}
                 onValueChange={(_, date) => setDraft(date)}
                 style={styles.inlinePicker}
               />
-              <View style={styles.sheetActions}>
+              <View style={styles.actions}>
                 <Button
                   label="Cancel"
                   variant="secondary"
@@ -131,29 +129,19 @@ export function ExpiryDateField({ value, onChange, error }: ExpiryDateFieldProps
                   }}
                 />
               </View>
-            </Pressable>
-          </Pressable>
+            </Animated.View>
+          </View>
         </Modal>
       )}
-    </View>
+    </>
   );
 }
 
 const styles = StyleSheet.create({
-  wrapper: { gap: Spacing.xs + 2 },
-  field: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: Spacing.md,
-    minHeight: 50,
-    borderWidth: 1.5,
-    borderRadius: Radius.md,
-    paddingHorizontal: Spacing.md + 2,
-  },
-  value: { flex: 1 },
+  value: { paddingVertical: 2 },
   flex: { flex: 1 },
-  backdrop: { flex: 1, alignItems: 'center', justifyContent: 'center', padding: Spacing.lg },
-  sheet: {
+  root: { flex: 1, alignItems: 'center', justifyContent: 'center', padding: Spacing.lg },
+  card: {
     width: '100%',
     maxWidth: 400,
     borderRadius: Radius.xl,
@@ -161,5 +149,5 @@ const styles = StyleSheet.create({
     gap: Spacing.md,
   },
   inlinePicker: { width: '100%' },
-  sheetActions: { flexDirection: 'row', gap: Spacing.sm },
+  actions: { flexDirection: 'row', gap: Spacing.sm },
 });

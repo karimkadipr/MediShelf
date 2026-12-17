@@ -3,7 +3,7 @@ import { useState } from 'react';
 import { Platform, StyleSheet, TextInput, View } from 'react-native';
 
 import { IconButton } from '@/components/ui/icon-button';
-import { Radius, Spacing } from '@/constants/theme';
+import { ControlHeight, Radius, Spacing } from '@/constants/theme';
 import { useTheme } from '@/hooks/use-theme';
 
 type QuantityStepperProps = {
@@ -11,19 +11,17 @@ type QuantityStepperProps = {
   onChange: (value: number) => void;
   min?: number;
   max?: number;
-  /** Allow typing the number directly. */
-  editable?: boolean;
   label?: string;
 };
 
 const MAX_QUANTITY = 999_999;
 
+/** Shopify inventory stepper: − [ value ] + with a tappable, editable value pill. */
 export function QuantityStepper({
   value,
   onChange,
   min = 0,
   max = MAX_QUANTITY,
-  editable = true,
   label = 'Quantity',
 }: QuantityStepperProps) {
   const theme = useTheme();
@@ -45,7 +43,7 @@ export function QuantityStepper({
 
   return (
     <View
-      style={[styles.container, { backgroundColor: theme.surface, borderColor: theme.border }]}
+      style={styles.container}
       accessibilityRole="adjustable"
       accessibilityLabel={label}
       accessibilityValue={{ now: value, min, max }}
@@ -54,8 +52,9 @@ export function QuantityStepper({
     >
       <IconButton
         icon="remove"
-        variant="tonal"
+        variant="plain"
         size={40}
+        iconSize={20}
         onPress={() => step(-1)}
         disabled={value <= min}
         accessibilityLabel={`Decrease ${label.toLowerCase()}`}
@@ -66,18 +65,20 @@ export function QuantityStepper({
         onFocus={() => setDraft(String(value))}
         onBlur={commitDraft}
         onSubmitEditing={commitDraft}
-        editable={editable}
         keyboardType="number-pad"
         returnKeyType="done"
         selectTextOnFocus
         maxLength={6}
-        style={[styles.input, { color: theme.text }]}
+        maxFontSizeMultiplier={1.4}
+        selectionColor={theme.link}
+        style={[styles.input, { color: theme.text, backgroundColor: theme.surfaceAlt }]}
         accessibilityLabel={`${label} value`}
       />
       <IconButton
         icon="add"
-        variant="tonal"
+        variant="plain"
         size={40}
+        iconSize={20}
         onPress={() => step(1)}
         disabled={value >= max}
         accessibilityLabel={`Increase ${label.toLowerCase()}`}
@@ -87,21 +88,16 @@ export function QuantityStepper({
 }
 
 const styles = StyleSheet.create({
-  container: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: Spacing.xs,
-    padding: Spacing.xs + 1,
-    borderRadius: Radius.md,
-    borderWidth: 1.5,
-    alignSelf: 'flex-start',
-  },
+  container: { flexDirection: 'row', alignItems: 'center', gap: Spacing.xxs },
   input: {
-    minWidth: 64,
-    textAlign: 'center',
-    fontSize: 18,
-    fontWeight: '600',
+    minWidth: 76,
+    height: ControlHeight.sm,
+    borderRadius: Radius.pill,
+    paddingHorizontal: Spacing.md,
     paddingVertical: 0,
+    textAlign: 'center',
+    fontSize: 16,
+    fontWeight: '600',
     fontVariant: ['tabular-nums'],
   },
 });

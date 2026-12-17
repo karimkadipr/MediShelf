@@ -13,7 +13,7 @@ import { newId } from '@/lib/ids';
 import { useTheme } from '@/hooks/use-theme';
 
 export const MAX_PHOTOS = 8;
-const TILE = 104;
+const TILE = 96;
 const PICKER_QUALITY = 0.7;
 
 type PhotoStripEditorProps = {
@@ -106,12 +106,12 @@ export function PhotoStripEditor({ photos, onChange, hasError }: PhotoStripEdito
               styles.addTile,
               {
                 backgroundColor: theme.surfaceAlt,
-                borderColor: hasError ? theme.danger : theme.border,
+                borderColor: hasError ? theme.danger : theme.borderStrong,
               },
               pressed && { opacity: 0.7 },
             ]}
           >
-            <Icon name="addPhoto" size={26} color={hasError ? 'danger' : 'text'} />
+            <Icon name="addPhoto" size={24} color={hasError ? 'danger' : 'textSecondary'} />
             <Text variant="footnote" weight="600" color={hasError ? 'danger' : 'text'}>
               Add photo
             </Text>
@@ -192,8 +192,8 @@ const styles = StyleSheet.create({
   strip: { gap: Spacing.md, paddingTop: Spacing.sm, paddingRight: Spacing.sm },
   tile: { width: TILE, height: TILE },
   addTile: {
-    borderRadius: Radius.lg,
-    borderWidth: 1.5,
+    borderRadius: Radius.md,
+    borderWidth: 1,
     borderStyle: 'dashed',
     alignItems: 'center',
     justifyContent: 'center',
@@ -201,7 +201,7 @@ const styles = StyleSheet.create({
   },
   photoFrame: {
     flex: 1,
-    borderRadius: Radius.lg,
+    borderRadius: Radius.md,
     overflow: 'hidden',
     borderWidth: StyleSheet.hairlineWidth,
   },

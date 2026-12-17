@@ -6,11 +6,12 @@ import { Radius, Spacing, type ThemeColor } from '@/constants/theme';
 import { statusLabel, type DrugStatus } from '@/features/drugs/status';
 import { useTheme } from '@/hooks/use-theme';
 
+/** Polaris badge tones: critical, warning, info, success. */
 export const STATUS_TONES: Record<DrugStatus, { fg: ThemeColor; bg: ThemeColor; icon: IconName }> =
   {
     expired: { fg: 'danger', bg: 'dangerSoft', icon: 'expired' },
     expiringSoon: { fg: 'warning', bg: 'warningSoft', icon: 'clock' },
-    lowStock: { fg: 'lowStock', bg: 'lowStockSoft', icon: 'box' },
+    lowStock: { fg: 'info', bg: 'infoSoft', icon: 'box' },
     ok: { fg: 'success', bg: 'successSoft', icon: 'ok' },
   };
 
@@ -20,15 +21,15 @@ type StatusPillProps = {
   size?: 'sm' | 'md';
 };
 
+/** Polaris-style badge: small rounded rectangle, soft fill, dark tinted text. */
 export function StatusPill({ status, quantity, size = 'sm' }: StatusPillProps) {
   const theme = useTheme();
   const tone = STATUS_TONES[status];
+  const md = size === 'md';
   return (
-    <View
-      style={[styles.pill, size === 'md' && styles.pillMd, { backgroundColor: theme[tone.bg] }]}
-    >
-      {size === 'md' && <Icon name={tone.icon} size={14} color={tone.fg} weight="semibold" />}
-      <Text variant={size === 'md' ? 'footnote' : 'caption'} weight="600" color={tone.fg}>
+    <View style={[styles.badge, md && styles.badgeMd, { backgroundColor: theme[tone.bg] }]}>
+      {md && <Icon name={tone.icon} size={14} color={tone.fg} weight="semibold" />}
+      <Text variant={md ? 'label' : 'caption'} weight="600" color={tone.fg} numberOfLines={1}>
         {statusLabel(status, quantity)}
       </Text>
     </View>
@@ -36,14 +37,13 @@ export function StatusPill({ status, quantity, size = 'sm' }: StatusPillProps) {
 }
 
 const styles = StyleSheet.create({
-  pill: {
+  badge: {
     flexDirection: 'row',
     alignItems: 'center',
     gap: Spacing.xs,
     paddingHorizontal: Spacing.sm,
-    paddingVertical: 3,
-    borderRadius: Radius.pill,
-    alignSelf: 'flex-start',
+    paddingVertical: 2,
+    borderRadius: Radius.sm,
   },
-  pillMd: { paddingHorizontal: Spacing.md - 2, paddingVertical: Spacing.xs + 1 },
+  badgeMd: { paddingHorizontal: Spacing.sm + 2, paddingVertical: Spacing.xs, gap: Spacing.xs + 1 },
 });

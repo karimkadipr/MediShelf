@@ -11,20 +11,25 @@ Local-first drug inventory for a pharmacist. Phone + tablet. Expo SDK 58, Expo R
 - Sort: Expiry (soonest first) · Name A–Z · Quantity
 - 100% offline, all data on device
 
-## UI reference (from Mobbin)
+## Design system (from Mobbin: Shopify iOS / Polaris)
 
-| Screen          | Reference                                                                                                                                                                         | What we take                                                                                                                                                                         |
-| --------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
-| Inventory list  | [Shopify — Products](https://mobbin.com/screens/b933ed27-9092-4c6e-9499-82f8b2a2bef0)                                                                                             | Large title + "+" button, search field with sort and filter buttons beside it, filter chips under it, rows with square thumbnail, name, colored stock line, status pill on the right |
-| Add / edit form | [eBay — Add an item](https://mobbin.com/screens/4e60da39-7864-4198-97dc-19b63accdaf0)                                                                                             | Horizontal photo strip with an "Add photos" tile first, outlined fields, a fixed primary button at the bottom                                                                        |
-| Detail          | [Crate & Barrel — Product](https://mobbin.com/screens/39401146-0376-4b9f-9ea4-37709b9fda20) + [Careem — Product](https://mobbin.com/screens/33f1655c-bb82-4ea1-946c-404e47d9073f) | Large image with thumbnail strip, bordered info cards in 2 columns (Expires / Quantity), a bottom bar with a − qty + stepper                                                         |
+The whole app follows one system, copied from Shopify's iOS app (Polaris), so every screen feels like part of the same product.
 
-**Status color language** (used in pills, row text and the detail header):
+References: [Products list](https://mobbin.com/screens/b933ed27-9092-4c6e-9499-82f8b2a2bef0) · [Product edit](https://mobbin.com/screens/f8f0f9a9-62e3-4729-9eb8-ae750918e069) · [Price form](https://mobbin.com/screens/ef391c36-e149-4f40-8cec-723298f2a90e) · [Product picker](https://mobbin.com/screens/ed6b106f-9dda-4134-a373-db57ec500b6c)
 
-- 🔴 Expired: red
-- 🟠 Expiring soon (≤ 30 days): amber
-- 🟣 Low stock (qty ≤ 5, not expired): violet (so it can't be confused with amber); "Out of stock" at 0
-- 🟢 OK: green
+| Element   | Rule                                                                                                                            | Code                               |
+| --------- | ------------------------------------------------------------------------------------------------------------------------------- | ---------------------------------- |
+| Colour    | Neutral grey canvas (#F1F1F1), white surfaces, near-black primary (#303030), blue only for text links. Full dark palette.       | `src/constants/theme.ts`           |
+| Type      | largeTitle 28 · title 22 · headline 16/600 · body 16 · subhead 14 · footnote 13 · caption 12. Tabular figures for numbers.      | `components/ui/text.tsx`           |
+| Spacing   | 4-pt scale; 16 pt screen margins; controls 36 / 44 / 52 tall; radii 8 (badges) · 12 (fields, buttons) · 20 (sheets).            | `theme.ts`                         |
+| Headers   | Grey pill actions left/right, centred title (Cancel · New drug · Add). Title moves into the header on scroll.                   | `ui/screen-header.tsx`             |
+| Sections  | Grouped white sections: edge-to-edge bands on phone, rounded cards on tablet. Bold section title, optional blue link action.    | `ui/section.tsx`                   |
+| Fields    | Outlined, label inside the box. Optional fields say "Optional" instead of asterisks on required ones. Error: red border + icon. | `ui/text-field.tsx`                |
+| Stepper   | Shopify inventory control: − [value pill] +, editable value, haptic ticks.                                                      | `ui/quantity-stepper.tsx`          |
+| View tabs | Plain text; the selected one gets a grey pill. Counts and a coloured dot that matches the badge.                                | `ui/chip.tsx`                      |
+| Sheets    | Grabber, title + close button, full-width rows; slides up on phone, centred card on tablet.                                     | `ui/option-sheet.tsx`              |
+| Badges    | Polaris tones, rounded rectangle: critical (Expired), warning (Expiring soon), info (Low / Out of stock), success (In stock).   | `drugs/components/status-pill.tsx` |
+| Rows      | Thumbnail · bold name · one metadata line where only the problem is coloured · badge on the right.                              | `drugs/components/drug-row.tsx`    |
 
 ## Layout: phone vs tablet
 

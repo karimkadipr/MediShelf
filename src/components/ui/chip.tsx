@@ -1,7 +1,7 @@
 import { Pressable, StyleSheet, View } from 'react-native';
 
 import { Text } from '@/components/ui/text';
-import { Radius, Spacing } from '@/constants/theme';
+import { ControlHeight, Radius, Spacing } from '@/constants/theme';
 import { useTheme } from '@/hooks/use-theme';
 
 type ChipProps = {
@@ -9,37 +9,36 @@ type ChipProps = {
   count?: number;
   selected: boolean;
   onPress: () => void;
-  /** Small colored dot shown before the label. */
+  /** Small colored dot shown before the label, matching the status badge colour. */
   dotColor?: string;
 };
 
+/** Shopify-style view tab: plain text, grey pill fill when selected. */
 export function Chip({ label, count, selected, onPress, dotColor }: ChipProps) {
   const theme = useTheme();
   return (
     <Pressable
       onPress={onPress}
-      accessibilityRole="button"
+      accessibilityRole="tab"
       accessibilityState={{ selected }}
       accessibilityLabel={count === undefined ? label : `${label}, ${count}`}
+      hitSlop={{ top: 4, bottom: 4 }}
       style={({ pressed }) => [
         styles.chip,
-        {
-          backgroundColor: selected ? theme.text : theme.surface,
-          borderColor: selected ? theme.text : theme.border,
-        },
-        pressed && { opacity: 0.75 },
+        selected && { backgroundColor: theme.surfaceAlt },
+        pressed && !selected && { backgroundColor: theme.surfacePressed },
       ]}
     >
       {dotColor && <View style={[styles.dot, { backgroundColor: dotColor }]} />}
-      <Text variant="callout" style={{ color: selected ? theme.surface : theme.text }}>
+      <Text
+        variant="subhead"
+        weight={selected ? '600' : '500'}
+        color={selected ? 'text' : 'textSecondary'}
+      >
         {label}
       </Text>
       {count !== undefined && (
-        <Text
-          variant="footnote"
-          weight="600"
-          style={{ color: selected ? theme.surface : theme.textSecondary, opacity: 0.85 }}
-        >
+        <Text variant="footnote" weight="500" color="textTertiary" tabular>
           {count}
         </Text>
       )}
@@ -52,10 +51,9 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     alignItems: 'center',
     gap: Spacing.xs + 2,
-    height: 36,
-    paddingHorizontal: Spacing.md + 2,
+    height: ControlHeight.sm,
+    paddingHorizontal: Spacing.md,
     borderRadius: Radius.pill,
-    borderWidth: StyleSheet.hairlineWidth * 2,
   },
-  dot: { width: 8, height: 8, borderRadius: 4 },
+  dot: { width: 7, height: 7, borderRadius: 4 },
 });

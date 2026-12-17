@@ -30,6 +30,10 @@ const ICONS = {
   warning: { ios: 'exclamationmark.triangle', android: 'warning', web: 'warning' },
   check: { ios: 'checkmark', android: 'done', web: 'done' },
   star: { ios: 'star.fill', android: 'star', web: 'star' },
+  error: { ios: 'exclamationmark.circle.fill', android: 'error', web: 'error' },
+  info: { ios: 'info.circle', android: 'info', web: 'info' },
+  trash: { ios: 'trash', android: 'delete', web: 'delete' },
+  more: { ios: 'ellipsis', android: 'more_horiz', web: 'more_horiz' },
 } as const satisfies Record<string, SymbolViewProps['name']>;
 
 export type IconName = keyof typeof ICONS;

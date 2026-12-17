@@ -1,6 +1,7 @@
+import * as Haptics from 'expo-haptics';
 import { useSQLiteContext } from 'expo-sqlite';
 import { useCallback, useMemo, useState } from 'react';
-import { ActivityIndicator, FlatList, ScrollView, StyleSheet, View } from 'react-native';
+import { ActivityIndicator, FlatList, Platform, ScrollView, StyleSheet, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { Button } from '@/components/ui/button';
@@ -10,8 +11,8 @@ import { IconButton } from '@/components/ui/icon-button';
 import { OptionSheet } from '@/components/ui/option-sheet';
 import { SearchField } from '@/components/ui/search-field';
 import { Text } from '@/components/ui/text';
-import { Radius, Spacing } from '@/constants/theme';
-import { DrugRow } from '@/features/drugs/components/drug-row';
+import { ControlHeight, Radius, Spacing } from '@/constants/theme';
+import { DrugRow, ROW_TEXT_INSET } from '@/features/drugs/components/drug-row';
 import { STATUS_TONES } from '@/features/drugs/components/status-pill';
 import { useDrugs, useToday } from '@/features/drugs/hooks';
 import { loadSampleData } from '@/features/drugs/sample-data';
@@ -28,20 +29,15 @@ import { useTheme } from '@/hooks/use-theme';
 
 type InventoryPaneProps = {
   selectedId?: string | null;
-  /** Phone layout shows a chevron on rows (they push a screen). */
-  showChevrons?: boolean;
   onOpenDrug: (id: string) => void;
   onAddDrug: () => void;
 };
 
-const THUMB_INSET = Spacing.lg + 56 + Spacing.md;
-
-export function InventoryPane({
-  selectedId,
-  showChevrons,
-  onOpenDrug,
-  onAddDrug,
-}: InventoryPaneProps) {
+/**
+ * Shopify "Products" layout: large title and primary action on the grey canvas,
+ * then a white sheet holding search + sort, view tabs and the product rows.
+ */
+export function InventoryPane({ selectedId, onOpenDrug, onAddDrug }: InventoryPaneProps) {
   const theme = useTheme();
   const db = useSQLiteContext();
   const insets = useSafeAreaInsets();
@@ -62,36 +58,37 @@ export function InventoryPane({
     [drugs, sort, today],
   );
 
+  const selectFilter = (next: DrugFilter) => {
+    if (next === filter) return;
+    if (Platform.OS !== 'web') void Haptics.selectionAsync();
+    setFilter(next);
+  };
+
   const renderItem = useCallback(
     ({ item }: { item: DrugSummary }) => (
-      <DrugRow
-        drug={item}
-        today={today}
-        selected={item.id === selectedId}
-        showChevron={showChevrons}
-        onPress={onOpenDrug}
-      />
+      <DrugRow drug={item} today={today} selected={item.id === selectedId} onPress={onOpenDrug} />
     ),
-    [today, selectedId, showChevrons, onOpenDrug],
+    [today, selectedId, onOpenDrug],
   );
 
   const attention = totals.expired + totals.expiringSoon;
+  const hasDrugs = drugs.length > 0;
 
   const listEmpty = loading ? (
     <View style={styles.loading}>
       <ActivityIndicator color={theme.textSecondary} />
     </View>
-  ) : drugs.length === 0 ? (
+  ) : !hasDrugs ? (
     <EmptyState
       icon="pill"
-      title="No drugs yet"
-      message="Add your first drug to start tracking stock and expiry dates."
+      title="Your shelf is empty"
+      message="Add a drug with a photo, its expiry date and how many you have. MediShelf will tell you when something needs attention."
     >
-      <Button label="Add drug" icon="add" onPress={onAddDrug} />
+      <Button label="Add your first drug" icon="add" onPress={onAddDrug} />
       {__DEV__ && (
         <Button
           label="Load sample data"
-          variant="ghost"
+          variant="plain"
           size="md"
           onPress={() => void loadSampleData(db)}
         />
@@ -100,11 +97,13 @@ export function InventoryPane({
   ) : (
     <EmptyState
       icon="search"
-      title="No matches"
+      title="No results"
       message={
-        search
-          ? `Nothing in “${FILTER_LABELS[filter]}” matches “${search.trim()}”.`
-          : `No drugs in “${FILTER_LABELS[filter]}” right now.`
+        search.trim()
+          ? filter === 'all'
+            ? `No drugs match “${search.trim()}”.`
+            : `No drugs match “${search.trim()}” under ${FILTER_LABELS[filter]}.`
+          : `No drugs under ${FILTER_LABELS[filter]} right now.`
       }
     >
       <Button
@@ -126,50 +125,60 @@ export function InventoryPane({
           <Text variant="largeTitle" accessibilityRole="header">
             Inventory
           </Text>
-          {drugs.length > 0 && (
-            <Text variant="subhead" color="textSecondary">
+          {hasDrugs && (
+            <Text variant="subhead" color="textSecondary" tabular>
               {drugs.length} {drugs.length === 1 ? 'drug' : 'drugs'}
-              {attention > 0 && (
-                <Text variant="subhead" color="danger" weight="600">
+              {attention > 0 ? (
+                <Text variant="subhead" color="danger" weight="600" tabular>
                   {'  ·  '}
                   {attention} need attention
                 </Text>
+              ) : (
+                '  ·  All good'
               )}
             </Text>
           )}
         </View>
-        <IconButton icon="add" variant="filled" onPress={onAddDrug} accessibilityLabel="Add drug" />
+        {hasDrugs && <Button label="Add" icon="add" size="sm" onPress={onAddDrug} />}
       </View>
 
       <View style={[styles.sheet, { backgroundColor: theme.surface }]}>
-        <View style={styles.searchRow}>
-          <SearchField value={search} onChangeText={setSearch} placeholder="Search drugs by name" />
-          <IconButton
-            icon="sort"
-            onPress={() => setSortOpen(true)}
-            accessibilityLabel={`Sort, currently ${SORT_LABELS[sort]}`}
-          />
-        </View>
+        {hasDrugs && (
+          <>
+            <View style={styles.searchRow}>
+              <SearchField value={search} onChangeText={setSearch} placeholder="Search by name" />
+              <IconButton
+                icon="sort"
+                shape="rounded"
+                size={ControlHeight.md}
+                iconSize={20}
+                onPress={() => setSortOpen(true)}
+                accessibilityLabel={`Sort. Currently ${SORT_LABELS[sort]}`}
+              />
+            </View>
 
-        <ScrollView
-          horizontal
-          showsHorizontalScrollIndicator={false}
-          contentContainerStyle={styles.chips}
-          style={styles.chipsScroll}
-        >
-          {FILTERS.map((f) => (
-            <Chip
-              key={f}
-              label={FILTER_LABELS[f]}
-              count={counts[f]}
-              selected={filter === f}
-              dotColor={f === 'all' ? undefined : theme[STATUS_TONES[f].fg]}
-              onPress={() => setFilter(f)}
-            />
-          ))}
-        </ScrollView>
+            <ScrollView
+              horizontal
+              showsHorizontalScrollIndicator={false}
+              contentContainerStyle={styles.chips}
+              style={styles.chipsScroll}
+              accessibilityRole="tablist"
+            >
+              {FILTERS.map((f) => (
+                <Chip
+                  key={f}
+                  label={FILTER_LABELS[f]}
+                  count={counts[f]}
+                  selected={filter === f}
+                  dotColor={f === 'all' ? undefined : theme[STATUS_TONES[f].fg]}
+                  onPress={() => selectFilter(f)}
+                />
+              ))}
+            </ScrollView>
 
-        <View style={[styles.divider, { backgroundColor: theme.border }]} />
+            <View style={[styles.divider, { backgroundColor: theme.border }]} />
+          </>
+        )}
 
         <FlatList
           data={items}
@@ -182,7 +191,11 @@ export function InventoryPane({
           ListEmptyComponent={listEmpty}
           keyboardDismissMode="on-drag"
           keyboardShouldPersistTaps="handled"
-          contentContainerStyle={{ paddingBottom: insets.bottom + Spacing.xl, flexGrow: 1 }}
+          contentContainerStyle={[
+            styles.listContent,
+            { paddingBottom: insets.bottom + Spacing.xl },
+            items.length === 0 && styles.listEmpty,
+          ]}
           initialNumToRender={14}
           windowSize={11}
         />
@@ -213,7 +226,7 @@ const styles = StyleSheet.create({
     paddingTop: Spacing.md,
     paddingBottom: Spacing.lg,
   },
-  headerText: { flex: 1, gap: 2 },
+  headerText: { flex: 1, gap: Spacing.xxs },
   sheet: {
     flex: 1,
     borderTopLeftRadius: Radius.xl,
@@ -228,8 +241,15 @@ const styles = StyleSheet.create({
     paddingTop: Spacing.lg,
   },
   chipsScroll: { flexGrow: 0 },
-  chips: { gap: Spacing.sm, paddingHorizontal: Spacing.lg, paddingVertical: Spacing.md },
+  chips: {
+    gap: Spacing.xs,
+    paddingHorizontal: Spacing.md,
+    paddingTop: Spacing.md,
+    paddingBottom: Spacing.sm,
+  },
   divider: { height: StyleSheet.hairlineWidth },
-  separator: { height: StyleSheet.hairlineWidth, marginLeft: THUMB_INSET },
+  separator: { height: StyleSheet.hairlineWidth, marginLeft: ROW_TEXT_INSET },
+  listContent: { paddingTop: Spacing.xs },
+  listEmpty: { flexGrow: 1, justifyContent: 'center' },
   loading: { paddingVertical: Spacing.xxxl },
 });

@@ -41,19 +41,18 @@ export function daysUntil(iso: string, today: Date): number {
 }
 
 /** e.g. "12 Mar 2027". */
+const MONTHS = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
+
+function formatDay(date: Date): string {
+  return `${date.getDate()} ${MONTHS[date.getMonth()]} ${date.getFullYear()}`;
+}
+
+/** "12 Mar 2027". Built by hand so every platform and locale renders it identically. */
 export function formatDate(iso: string): string {
-  return parseISODate(iso).toLocaleDateString('en-GB', {
-    day: 'numeric',
-    month: 'short',
-    year: 'numeric',
-  });
+  return formatDay(parseISODate(iso));
 }
 
 /** Formats a stored timestamp (ISO instant) as a calendar date. */
 export function formatTimestamp(timestamp: string): string {
-  return new Date(timestamp).toLocaleDateString('en-GB', {
-    day: 'numeric',
-    month: 'short',
-    year: 'numeric',
-  });
+  return formatDay(new Date(timestamp));
 }

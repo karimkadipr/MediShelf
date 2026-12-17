@@ -125,10 +125,10 @@ export function PhotoGallery({ fileNames, maxHeight = 440 }: PhotoGalleryProps) 
 
 const styles = StyleSheet.create({
   container: { gap: Spacing.md },
-  hero: { borderRadius: Radius.lg, overflow: 'hidden', minHeight: 200 },
+  hero: { borderRadius: Radius.md, overflow: 'hidden', minHeight: 200 },
   placeholder: {
-    height: 180,
-    borderRadius: Radius.lg,
+    height: 132,
+    borderRadius: Radius.md,
     alignItems: 'center',
     justifyContent: 'center',
     gap: Spacing.sm,

@@ -1,21 +1,15 @@
 import { Stack } from 'expo-router';
 import { useSQLiteContext } from 'expo-sqlite';
-import { useState } from 'react';
-import {
-  Alert,
-  KeyboardAvoidingView,
-  Platform,
-  Pressable,
-  ScrollView,
-  StyleSheet,
-  View,
-} from 'react-native';
+import { useRef, useState } from 'react';
+import { Alert, KeyboardAvoidingView, Platform, ScrollView, StyleSheet, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { Button } from '@/components/ui/button';
 import { QuantityStepper } from '@/components/ui/quantity-stepper';
+import { ScreenHeader } from '@/components/ui/screen-header';
+import { Section, SectionStack } from '@/components/ui/section';
 import { Text } from '@/components/ui/text';
-import { FieldLabel, FieldMessage, TextField } from '@/components/ui/text-field';
+import { FieldMessage, TextField, type TextFieldHandle } from '@/components/ui/text-field';
 import { Radius, Spacing } from '@/constants/theme';
 import { ExpiryDateField } from '@/features/drugs/components/expiry-date-field';
 import { MAX_PHOTOS, PhotoStripEditor } from '@/features/drugs/components/photo-strip-editor';
@@ -78,14 +72,17 @@ export function DrugForm({ drug, onCancel, onSaved }: DrugFormProps) {
   const db = useSQLiteContext();
   const insets = useSafeAreaInsets();
   const { isTablet } = useLayout();
+  const descriptionRef = useRef<TextFieldHandle>(null);
   const [initial] = useState(() => toFormValues(drug));
   const [values, setValues] = useState<FormValues>(initial);
   const [submitted, setSubmitted] = useState(false);
   const [saving, setSaving] = useState(false);
+  const [scrolled, setScrolled] = useState(false);
 
   const isEdit = drug !== null;
   const dirty = !sameValues(values, initial);
   const errors = submitted ? validate(values) : {};
+  const errorCount = Object.keys(errors).length;
 
   const set = <K extends keyof FormValues>(key: K, value: FormValues[K]) =>
     setValues((v) => ({ ...v, [key]: value }));
@@ -127,74 +124,83 @@ export function DrugForm({ drug, onCancel, onSaved }: DrugFormProps) {
       {/* Block the swipe-to-dismiss gesture while there are unsaved changes. */}
       <Stack.Screen options={{ gestureEnabled: !dirty }} />
 
-      <View
-        style={[
-          styles.header,
-          {
-            borderColor: theme.border,
-            backgroundColor: theme.surface,
-            // iOS modals are sheets below the status bar; Android modals are full screen.
-            paddingTop: Platform.OS === 'ios' ? Spacing.md : insets.top + Spacing.sm,
-          },
-        ]}
-      >
-        <Pressable
-          onPress={cancel}
-          hitSlop={10}
-          accessibilityRole="button"
-          style={styles.headerSide}
-        >
-          <Text variant="body" color="primary" weight="500">
-            Cancel
-          </Text>
-        </Pressable>
-        <Text variant="headline" accessibilityRole="header">
-          {isEdit ? 'Edit drug' : 'New drug'}
-        </Text>
-        <View style={styles.headerSide} />
-      </View>
+      <ScreenHeader
+        // iOS modals are sheets below the status bar; Android modals are full screen.
+        topInset={Platform.OS === 'ios' ? Spacing.xs : insets.top}
+        title={isEdit ? 'Edit drug' : 'New drug'}
+        bordered={scrolled}
+        left={<Button label="Cancel" variant="secondary" size="sm" onPress={cancel} />}
+        right={
+          <Button
+            label={isEdit ? 'Save' : 'Add'}
+            size="sm"
+            onPress={submit}
+            loading={saving}
+            disabled={isEdit && !dirty}
+          />
+        }
+      />
 
       <KeyboardAvoidingView style={styles.flex} behavior="padding">
         <ScrollView
           style={styles.flex}
-          contentContainerStyle={styles.scroll}
+          contentContainerStyle={{ paddingBottom: insets.bottom + Spacing.xxl }}
           keyboardShouldPersistTaps="handled"
           keyboardDismissMode="interactive"
+          scrollEventThrottle={16}
+          onScroll={(e) => {
+            const next = e.nativeEvent.contentOffset.y > 4;
+            if (next !== scrolled) setScrolled(next);
+          }}
         >
-          <View style={styles.content}>
-            <Section>
-              <View style={styles.sectionHeader}>
-                <FieldLabel label="Photos" required />
-                <Text variant="footnote" color="textTertiary">
-                  {values.photos.length}/{MAX_PHOTOS}
+          <SectionStack maxWidth={680}>
+            {errorCount > 0 && (
+              <View
+                style={[
+                  styles.errorSummary,
+                  { backgroundColor: theme.dangerSoft },
+                  isTablet && { borderRadius: Radius.md },
+                ]}
+                accessibilityLiveRegion="polite"
+              >
+                <Text variant="label" color="danger">
+                  {errorCount === 1
+                    ? 'One thing needs fixing before saving.'
+                    : `${errorCount} things need fixing before saving.`}
                 </Text>
               </View>
+            )}
+
+            <Section
+              title="Photos"
+              subtitle={`${values.photos.length} of ${MAX_PHOTOS} · The first photo is the cover`}
+            >
               <PhotoStripEditor
                 photos={values.photos}
                 onChange={(photos) => set('photos', photos)}
                 hasError={!!errors.photos}
               />
-              <FieldMessage
-                error={errors.photos}
-                hint="Tap a photo to make it the cover. The first photo is shown in the list."
-              />
+              <FieldMessage error={errors.photos} />
             </Section>
 
-            <Section>
+            <Section title="Details">
               <TextField
                 label="Name"
-                required
                 value={values.name}
                 onChangeText={(text) => set('name', text)}
                 placeholder="e.g. Paracetamol 500 mg"
                 autoCapitalize="words"
                 autoCorrect={false}
                 returnKeyType="next"
+                submitBehavior="submit"
+                onSubmitEditing={() => descriptionRef.current?.focus()}
                 maxLength={NAME_MAX + 20}
                 error={errors.name}
               />
               <TextField
+                ref={descriptionRef}
                 label="Description"
+                optional
                 value={values.description}
                 onChangeText={(text) => set('description', text)}
                 placeholder="Dosage, form, pack size, storage notes…"
@@ -202,83 +208,34 @@ export function DrugForm({ drug, onCancel, onSaved }: DrugFormProps) {
               />
             </Section>
 
-            <Section>
-              <View style={[styles.pair, isTablet && styles.pairRow]}>
-                <View style={isTablet ? styles.flex : undefined}>
-                  <ExpiryDateField
-                    value={values.expirationDate}
-                    onChange={(iso) => set('expirationDate', iso)}
-                    error={errors.expirationDate}
-                  />
+            <Section title="Stock">
+              <ExpiryDateField
+                value={values.expirationDate}
+                onChange={(iso) => set('expirationDate', iso)}
+                error={errors.expirationDate}
+              />
+              <View style={styles.quantityRow}>
+                <View style={styles.flex}>
+                  <Text variant="body">Quantity</Text>
+                  <Text variant="footnote" color="textSecondary">
+                    Units on the shelf
+                  </Text>
                 </View>
-                <View style={[styles.quantity, isTablet && styles.flex]}>
-                  <FieldLabel label="Quantity" required />
-                  <QuantityStepper value={values.quantity} onChange={(q) => set('quantity', q)} />
-                  <FieldMessage hint="Number of units on the shelf." />
-                </View>
+                <QuantityStepper value={values.quantity} onChange={(q) => set('quantity', q)} />
               </View>
             </Section>
-          </View>
+          </SectionStack>
         </ScrollView>
-
-        <View
-          style={[
-            styles.footer,
-            {
-              backgroundColor: theme.surface,
-              borderColor: theme.border,
-              paddingBottom: Math.max(insets.bottom, Spacing.md) + Spacing.xs,
-            },
-          ]}
-        >
-          <Button
-            label={isEdit ? 'Save changes' : 'Add drug'}
-            onPress={submit}
-            loading={saving}
-            style={styles.submit}
-          />
-        </View>
       </KeyboardAvoidingView>
-    </View>
-  );
-}
-
-function Section({ children }: { children: React.ReactNode }) {
-  const theme = useTheme();
-  return (
-    <View style={[styles.section, { backgroundColor: theme.surface, borderColor: theme.border }]}>
-      {children}
     </View>
   );
 }
 
 const styles = StyleSheet.create({
   flex: { flex: 1 },
-  header: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'space-between',
+  errorSummary: {
+    padding: Spacing.md,
     paddingHorizontal: Spacing.lg,
-    paddingBottom: Spacing.md,
-    borderBottomWidth: StyleSheet.hairlineWidth,
   },
-  headerSide: { minWidth: 70 },
-  scroll: { padding: Spacing.lg, paddingBottom: Spacing.xxl },
-  content: { width: '100%', maxWidth: 640, alignSelf: 'center', gap: Spacing.lg },
-  section: {
-    padding: Spacing.lg,
-    borderRadius: Radius.lg,
-    borderWidth: StyleSheet.hairlineWidth,
-    gap: Spacing.lg,
-  },
-  sectionHeader: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' },
-  pair: { gap: Spacing.lg },
-  pairRow: { flexDirection: 'row' },
-  quantity: { gap: Spacing.xs + 2 },
-  footer: {
-    paddingHorizontal: Spacing.lg,
-    paddingTop: Spacing.md,
-    borderTopWidth: StyleSheet.hairlineWidth,
-  },
-  submit: { width: '100%', maxWidth: 640, alignSelf: 'center' },
+  quantityRow: { flexDirection: 'row', alignItems: 'center', gap: Spacing.md },
 });

@@ -42,7 +42,6 @@ export default function InventoryScreen() {
       >
         <InventoryPane
           selectedId={isTablet ? selectedId : null}
-          showChevrons={!isTablet}
           onOpenDrug={openDrug}
           onAddDrug={addDrug}
         />

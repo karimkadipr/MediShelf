@@ -1,15 +1,18 @@
 import { Pressable, StyleSheet, type StyleProp, type ViewStyle } from 'react-native';
 
 import { Icon, type IconName } from '@/components/ui/icon';
-import type { ThemeColor } from '@/constants/theme';
+import { Radius, type ThemeColor } from '@/constants/theme';
 import { useTheme } from '@/hooks/use-theme';
 
 type IconButtonProps = {
   icon: IconName;
   onPress: () => void;
   accessibilityLabel: string;
-  variant?: 'filled' | 'tonal' | 'plain' | 'danger';
+  variant?: 'filled' | 'tonal' | 'plain';
+  /** circle for navigation (back, close); rounded square next to inputs (sort). */
+  shape?: 'circle' | 'rounded';
   size?: number;
+  iconSize?: number;
   disabled?: boolean;
   style?: StyleProp<ViewStyle>;
 };
@@ -21,7 +24,6 @@ const VARIANTS: Record<
   filled: { bg: 'primary', fg: 'onPrimary' },
   tonal: { bg: 'surfaceAlt', fg: 'text' },
   plain: { bg: null, fg: 'text' },
-  danger: { bg: 'dangerSoft', fg: 'danger' },
 };
 
 export function IconButton({
@@ -29,7 +31,9 @@ export function IconButton({
   onPress,
   accessibilityLabel,
   variant = 'tonal',
-  size = 44,
+  shape = 'circle',
+  size = 36,
+  iconSize,
   disabled,
   style,
 }: IconButtonProps) {
@@ -42,17 +46,22 @@ export function IconButton({
       accessibilityRole="button"
       accessibilityLabel={accessibilityLabel}
       accessibilityState={{ disabled }}
-      hitSlop={6}
+      // Keep the touch target at least 44pt even for small visuals.
+      hitSlop={Math.max(0, (44 - size) / 2)}
       style={({ pressed }) => [
         styles.base,
-        { width: size, height: size, borderRadius: size / 2 },
+        {
+          width: size,
+          height: size,
+          borderRadius: shape === 'circle' ? size / 2 : Radius.md,
+        },
         bg && { backgroundColor: theme[bg] },
-        pressed && { opacity: 0.7 },
-        disabled && { opacity: 0.4 },
+        pressed && { opacity: 0.6 },
+        disabled && { opacity: 0.3 },
         style,
       ]}
     >
-      <Icon name={icon} size={Math.round(size * 0.45)} color={fg} weight="semibold" />
+      <Icon name={icon} size={iconSize ?? Math.round(size * 0.5)} color={fg} weight="semibold" />
     </Pressable>
   );
 }

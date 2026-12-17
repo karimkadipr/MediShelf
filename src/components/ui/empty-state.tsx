@@ -18,9 +18,9 @@ export function EmptyState({ icon, title, message, children }: EmptyStateProps) 
   return (
     <View style={styles.container}>
       <View style={[styles.iconCircle, { backgroundColor: theme.surfaceAlt }]}>
-        <Icon name={icon} size={30} color="textSecondary" />
+        <Icon name={icon} size={28} color="textSecondary" />
       </View>
-      <Text variant="headline" align="center">
+      <Text variant="headline" align="center" style={styles.title}>
         {title}
       </Text>
       {message && (
@@ -39,20 +39,21 @@ const styles = StyleSheet.create({
     justifyContent: 'center',
     paddingHorizontal: Spacing.xxl,
     paddingVertical: Spacing.xxxl,
-    gap: Spacing.sm,
+    gap: Spacing.xs + 2,
   },
   iconCircle: {
-    width: 68,
-    height: 68,
-    borderRadius: 34,
+    width: 64,
+    height: 64,
+    borderRadius: 32,
     alignItems: 'center',
     justifyContent: 'center',
-    marginBottom: Spacing.sm,
+    marginBottom: Spacing.md,
   },
-  message: { maxWidth: 320 },
+  title: { fontSize: 18, lineHeight: 24 },
+  message: { maxWidth: 340 },
   actions: {
-    marginTop: Spacing.md,
-    gap: Spacing.sm,
+    marginTop: Spacing.lg,
+    gap: Spacing.xs,
     alignSelf: 'stretch',
     maxWidth: 320,
     width: '100%',

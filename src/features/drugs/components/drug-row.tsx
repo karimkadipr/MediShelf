@@ -1,65 +1,68 @@
 import { memo } from 'react';
 import { Pressable, StyleSheet, View } from 'react-native';
 
-import { Icon } from '@/components/ui/icon';
 import { Text } from '@/components/ui/text';
-import { Spacing } from '@/constants/theme';
+import { Spacing, type ThemeColor } from '@/constants/theme';
 import { DrugThumbnail } from '@/features/drugs/components/drug-thumbnail';
 import { STATUS_TONES, StatusPill } from '@/features/drugs/components/status-pill';
-import { describeExpiry, getDrugStatus, statusLabel } from '@/features/drugs/status';
+import { describeExpiry, getDrugStatus, isLowStock, statusLabel } from '@/features/drugs/status';
 import type { DrugSummary } from '@/features/drugs/types';
 import { useTheme } from '@/hooks/use-theme';
+
+export const ROW_THUMB = 48;
+/** Where row separators start, so they line up with the text, not the thumbnail. */
+export const ROW_TEXT_INSET = Spacing.lg + ROW_THUMB + Spacing.md;
 
 type DrugRowProps = {
   drug: DrugSummary;
   today: Date;
   selected?: boolean;
-  showChevron?: boolean;
   onPress: (id: string) => void;
 };
 
-export const DrugRow = memo(function DrugRow({
-  drug,
-  today,
-  selected,
-  showChevron,
-  onPress,
-}: DrugRowProps) {
+/**
+ * Shopify product-row anatomy: thumbnail, bold name, one line of metadata
+ * (with only the problematic part coloured), status badge on the right.
+ */
+export const DrugRow = memo(function DrugRow({ drug, today, selected, onPress }: DrugRowProps) {
   const theme = useTheme();
   const status = getDrugStatus(drug, today);
-  const expiryColor =
-    status === 'expired' || status === 'expiringSoon' ? STATUS_TONES[status].fg : 'textSecondary';
-  const stockColor = status === 'lowStock' ? STATUS_TONES.lowStock.fg : 'textSecondary';
   const expiry = describeExpiry(drug.expirationDate, today);
+  const stock = `${drug.quantity} in stock`;
+  const stockColor: ThemeColor = isLowStock(drug, today)
+    ? STATUS_TONES.lowStock.fg
+    : 'textSecondary';
+  const expiryColor: ThemeColor =
+    status === 'expired' || status === 'expiringSoon' ? STATUS_TONES[status].fg : 'textSecondary';
 
   return (
     <Pressable
       onPress={() => onPress(drug.id)}
       accessibilityRole="button"
       accessibilityState={{ selected }}
-      accessibilityLabel={`${drug.name}, ${drug.quantity} in stock, ${expiry}, ${statusLabel(status, drug.quantity)}`}
+      accessibilityLabel={`${drug.name}. ${statusLabel(status, drug.quantity)}. ${stock}. ${expiry}.`}
       style={({ pressed }) => [
         styles.row,
-        selected && { backgroundColor: theme.primarySoft },
+        selected && { backgroundColor: theme.selected },
         pressed && !selected && { backgroundColor: theme.surfacePressed },
       ]}
     >
-      <DrugThumbnail fileName={drug.coverFileName} />
+      <DrugThumbnail fileName={drug.coverFileName} size={ROW_THUMB} />
       <View style={styles.body}>
         <Text variant="headline" numberOfLines={1}>
           {drug.name}
         </Text>
-        <Text variant="subhead" color={stockColor} numberOfLines={1}>
-          {drug.quantity === 0 ? 'Out of stock' : `${drug.quantity} in stock`}
-        </Text>
-        <Text variant="footnote" color={expiryColor} numberOfLines={1}>
-          {expiry}
+        <Text variant="subhead" color="textSecondary" numberOfLines={1} tabular>
+          <Text variant="subhead" color={stockColor} tabular>
+            {stock}
+          </Text>
+          {'  ·  '}
+          <Text variant="subhead" color={expiryColor}>
+            {expiry}
+          </Text>
         </Text>
       </View>
-      <View style={styles.trailing}>
-        <StatusPill status={status} quantity={drug.quantity} />
-        {showChevron && <Icon name="chevronRight" size={14} color="textTertiary" />}
-      </View>
+      <StatusPill status={status} quantity={drug.quantity} />
     </Pressable>
   );
 });
@@ -71,8 +74,7 @@ const styles = StyleSheet.create({
     gap: Spacing.md,
     paddingHorizontal: Spacing.lg,
     paddingVertical: Spacing.md,
-    minHeight: 80,
+    minHeight: 72,
   },
-  body: { flex: 1, gap: 1 },
-  trailing: { flexDirection: 'row', alignItems: 'center', gap: Spacing.sm },
+  body: { flex: 1, gap: 2 },
 });

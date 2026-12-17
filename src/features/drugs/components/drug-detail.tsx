@@ -3,10 +3,13 @@ import { useState } from 'react';
 import { ActivityIndicator, Alert, ScrollView, StyleSheet, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
+import { Button } from '@/components/ui/button';
 import { EmptyState } from '@/components/ui/empty-state';
-import { Icon, type IconName } from '@/components/ui/icon';
+import { Icon } from '@/components/ui/icon';
 import { IconButton } from '@/components/ui/icon-button';
 import { QuantityStepper } from '@/components/ui/quantity-stepper';
+import { ScreenHeader } from '@/components/ui/screen-header';
+import { ListRow, Section, SectionStack } from '@/components/ui/section';
 import { Text } from '@/components/ui/text';
 import { Radius, Spacing, type ThemeColor } from '@/constants/theme';
 import { PhotoGallery } from '@/features/drugs/components/photo-gallery';
@@ -16,7 +19,8 @@ import { useDrug, useToday } from '@/features/drugs/hooks';
 import {
   describeExpiry,
   getDrugStatus,
-  LOW_STOCK_THRESHOLD,
+  isExpired,
+  isLowStock,
   type DrugStatus,
 } from '@/features/drugs/status';
 import { formatDate, formatTimestamp } from '@/lib/dates';
@@ -28,80 +32,61 @@ type DrugDetailProps = {
   onBack?: () => void;
   onEdit: (id: string) => void;
   onDeleted: () => void;
-  /** Whether to pad for the top safe area (false when embedded below another header). */
-  padTop?: boolean;
 };
 
+/** Polaris banners for statuses that need action. */
 const BANNERS: Partial<Record<DrugStatus, { title: string; message: string }>> = {
   expired: {
-    title: 'Expired',
-    message: 'Remove this drug from the shelf and dispose of it safely.',
+    title: 'Do not dispense',
+    message: 'This drug has expired. Take it off the shelf and dispose of it safely.',
   },
-  expiringSoon: { title: 'Expiring soon', message: 'Sell or return this stock first.' },
+  expiringSoon: {
+    title: 'Use this stock first',
+    message: 'Sell or return it before it expires.',
+  },
 };
 
-export function DrugDetail({ id, onBack, onEdit, onDeleted, padTop = true }: DrugDetailProps) {
+/** Scroll distance after which the drug name moves into the header. */
+const TITLE_SCROLL_THRESHOLD = 140;
+
+export function DrugDetail({ id, onBack, onEdit, onDeleted }: DrugDetailProps) {
   const theme = useTheme();
   const db = useSQLiteContext();
   const insets = useSafeAreaInsets();
   const today = useToday();
   const drug = useDrug(id);
   const [pendingQty, setPendingQty] = useState<number | null>(null);
+  const [scrolled, setScrolled] = useState(false);
 
-  const topBar = (actions: boolean) => (
-    <View style={[styles.topBar, { paddingTop: (padTop ? insets.top : 0) + Spacing.sm }]}>
-      {onBack ? (
-        <IconButton icon="chevronLeft" onPress={onBack} accessibilityLabel="Back to inventory" />
-      ) : (
-        <View />
-      )}
-      {actions && drug && (
-        <View style={styles.actions}>
-          <IconButton
-            icon="edit"
-            onPress={() => {
-              setPendingQty(null);
-              onEdit(drug.id);
-            }}
-            accessibilityLabel="Edit drug"
-          />
-          <IconButton
-            icon="delete"
-            variant="danger"
-            onPress={() => confirmDelete()}
-            accessibilityLabel="Delete drug"
-          />
-        </View>
-      )}
-    </View>
+  const back = onBack && (
+    <IconButton icon="chevronLeft" onPress={onBack} accessibilityLabel="Back to inventory" />
   );
 
-  if (drug === undefined) {
+  if (!drug) {
     return (
       <View style={[styles.flex, { backgroundColor: theme.background }]}>
-        {topBar(false)}
-        <ActivityIndicator style={styles.loading} color={theme.textSecondary} />
-      </View>
-    );
-  }
-
-  if (drug === null) {
-    return (
-      <View style={[styles.flex, { backgroundColor: theme.background }]}>
-        {topBar(false)}
-        <EmptyState icon="pill" title="Drug not found" message="It may have been deleted." />
+        <ScreenHeader topInset={insets.top} left={back} />
+        {drug === undefined ? (
+          <ActivityIndicator style={styles.loading} color={theme.textSecondary} />
+        ) : (
+          <EmptyState icon="pill" title="Drug not found" message="It may have been deleted." />
+        )}
       </View>
     );
   }
 
   const status = getDrugStatus(drug, today);
   const quantity = pendingQty ?? drug.quantity;
+  const live = { ...drug, quantity };
   const banner = BANNERS[status];
   const expiryTone: ThemeColor =
     status === 'expired' || status === 'expiringSoon' ? STATUS_TONES[status].fg : 'textSecondary';
+  const edit = () => {
+    setPendingQty(null);
+    onEdit(drug.id);
+  };
 
-  function confirmDelete() {
-    if (!drug) return;
+  const confirmDelete = () => {
     Alert.alert(
       `Delete “${drug.name}”?`,
       'This permanently removes the drug and its photos from this device.',
@@ -122,7 +107,7 @@ export function DrugDetail({ id, onBack, onEdit, onDeleted, padTop = true }: Dru
         },
       ],
     );
-  }
+  };
 
   const changeQuantity = (next: number) => {
     setPendingQty(next);
@@ -133,123 +118,113 @@ export function DrugDetail({ id, onBack, onEdit, onDeleted, padTop = true }: Dru
     });
   };
 
+  const stockNote = isExpired(live, today)
+    ? null
+    : quantity === 0
+      ? { text: 'Out of stock. Reorder now.', color: STATUS_TONES.lowStock.fg }
+      : isLowStock(live, today)
+        ? { text: 'Running low. Consider reordering.', color: STATUS_TONES.lowStock.fg }
+        : null;
+
   return (
     <View style={[styles.flex, { backgroundColor: theme.background }]}>
-      {topBar(true)}
-      <ScrollView contentContainerStyle={styles.scrollContent}>
-        <View style={styles.content}>
-          <PhotoGallery
-            key={drug.photos.map((p) => p.fileName).join('|')}
-            fileNames={drug.photos.map((p) => p.fileName)}
+      <ScreenHeader
+        topInset={insets.top}
+        title={scrolled ? drug.name : undefined}
+        bordered={scrolled}
+        tone={onBack ? 'surface' : 'canvas'}
+        left={back}
+        right={
+          <Button
+            label="Edit"
+            variant="secondary"
+            size="sm"
+            onPress={edit}
+            // On the grey tablet canvas a grey pill disappears; lift it onto white.
+            style={!onBack && { backgroundColor: theme.surface }}
           />
+        }
+      />
 
-          <View style={styles.titleBlock}>
-            <StatusPill status={status} quantity={quantity} size="md" />
-            <Text variant="title" selectable>
-              {drug.name}
-            </Text>
-          </View>
+      <ScrollView
+        contentContainerStyle={{ paddingBottom: insets.bottom + Spacing.xxl }}
+        scrollEventThrottle={16}
+        onScroll={(e) => {
+          const next = e.nativeEvent.contentOffset.y > TITLE_SCROLL_THRESHOLD;
+          if (next !== scrolled) setScrolled(next);
+        }}
+      >
+        <SectionStack>
+          <Section>
+            <PhotoGallery
+              key={drug.photos.map((p) => p.fileName).join('|')}
+              fileNames={drug.photos.map((p) => p.fileName)}
+            />
+            <View style={styles.titleBlock}>
+              <Text variant="title" selectable accessibilityRole="header">
+                {drug.name}
+              </Text>
+              <StatusPill status={status} quantity={quantity} size="md" />
+            </View>
+            {banner && (
+              <View style={[styles.banner, { backgroundColor: theme[STATUS_TONES[status].bg] }]}>
+                <Icon name={STATUS_TONES[status].icon} size={20} color={STATUS_TONES[status].fg} />
+                <View style={styles.flex}>
+                  <Text variant="label" color={STATUS_TONES[status].fg}>
+                    {banner.title}
+                  </Text>
+                  <Text variant="subhead" color={STATUS_TONES[status].fg}>
+                    {banner.message}
+                  </Text>
+                </View>
+              </View>
+            )}
+          </Section>
 
-          {banner && (
-            <View style={[styles.banner, { backgroundColor: theme[STATUS_TONES[status].bg] }]}>
-              <Icon name={STATUS_TONES[status].icon} size={20} color={STATUS_TONES[status].fg} />
-              <View style={styles.flex}>
-                <Text variant="headline" color={STATUS_TONES[status].fg}>
-                  {banner.title}
-                </Text>
-                <Text variant="subhead" color={STATUS_TONES[status].fg}>
-                  {banner.message}
+          <Section title="Stock & expiry" subtitle="Stock changes save automatically" flush>
+            <ListRow
+              label="In stock"
+              trailing={
+                <QuantityStepper value={quantity} onChange={changeQuantity} label="Stock" />
+              }
+            />
+            {stockNote && (
+              <View style={styles.note}>
+                <Icon name="info" size={16} color={stockNote.color} />
+                <Text variant="footnote" color={stockNote.color}>
+                  {stockNote.text}
                 </Text>
               </View>
-            </View>
-          )}
-
-          <View style={styles.cards}>
-            <InfoCard
-              icon="calendar"
-              label="Expires"
+            )}
+            <ListRow
+              separator
+              label="Expiration date"
               value={formatDate(drug.expirationDate)}
+              valueColor="text"
               detail={describeExpiry(drug.expirationDate, today)}
               detailColor={expiryTone}
             />
-            <InfoCard
-              icon="box"
-              label="In stock"
-              value={`${quantity} ${quantity === 1 ? 'unit' : 'units'}`}
-              detail={
-                quantity === 0
-                  ? 'Out of stock'
-                  : quantity <= LOW_STOCK_THRESHOLD
-                    ? 'Low stock, consider reordering'
-                    : 'Stock level is fine'
-              }
-              detailColor={quantity <= LOW_STOCK_THRESHOLD ? 'lowStock' : 'textSecondary'}
-            />
-          </View>
+          </Section>
 
-          <View
-            style={[styles.section, { backgroundColor: theme.surface, borderColor: theme.border }]}
+          <Section
+            title="Description"
+            action={{ label: drug.description ? 'Edit' : 'Add', onPress: edit }}
           >
-            <Text variant="label" color="textSecondary">
-              Description
-            </Text>
             <Text variant="body" color={drug.description ? 'text' : 'textTertiary'} selectable>
-              {drug.description || 'No description'}
+              {drug.description || 'No description yet.'}
             </Text>
-          </View>
+          </Section>
 
-          <Text variant="footnote" color="textTertiary" align="center">
-            Added {formatTimestamp(drug.createdAt)} · Updated {formatTimestamp(drug.updatedAt)}
-          </Text>
-        </View>
+          <Section title="History" flush>
+            <ListRow label="Added" value={formatTimestamp(drug.createdAt)} />
+            <ListRow separator label="Last updated" value={formatTimestamp(drug.updatedAt)} />
+          </Section>
+
+          <Section flush>
+            <ListRow label="Delete drug" icon="trash" destructive onPress={confirmDelete} />
+          </Section>
+        </SectionStack>
       </ScrollView>
-
-      <View
-        style={[
-          styles.bottomBar,
-          {
-            backgroundColor: theme.surface,
-            borderColor: theme.border,
-            paddingBottom: insets.bottom + Spacing.md,
-          },
-        ]}
-      >
-        <View style={styles.flex}>
-          <Text variant="headline">Adjust stock</Text>
-          <Text variant="footnote" color="textSecondary">
-            Saved automatically
-          </Text>
-        </View>
-        <QuantityStepper value={quantity} onChange={changeQuantity} />
-      </View>
-    </View>
-  );
-}
-
-type InfoCardProps = {
-  icon: IconName;
-  label: string;
-  value: string;
-  detail: string;
-  detailColor: ThemeColor;
-};
-
-function InfoCard({ icon, label, value, detail, detailColor }: InfoCardProps) {
-  const theme = useTheme();
-  return (
-    <View style={[styles.card, { backgroundColor: theme.surface, borderColor: theme.border }]}>
-      <View style={styles.cardLabel}>
-        <Icon name={icon} size={16} color="textSecondary" />
-        <Text variant="label" color="textSecondary">
-          {label}
-        </Text>
-      </View>
-      <Text variant="headline" style={styles.cardValue}>
-        {value}
-      </Text>
-      <Text variant="footnote" color={detailColor}>
-        {detail}
-      </Text>
     </View>
   );
 }
@@ -257,49 +232,19 @@ function InfoCard({ icon, label, value, detail, detailColor }: InfoCardProps) {
 const styles = StyleSheet.create({
   flex: { flex: 1 },
   loading: { marginTop: Spacing.xxxl },
-  topBar: {
-    flexDirection: 'row',
-    justifyContent: 'space-between',
-    alignItems: 'center',
-    paddingHorizontal: Spacing.lg,
-    paddingBottom: Spacing.sm,
-  },
-  actions: { flexDirection: 'row', gap: Spacing.sm },
-  scrollContent: {
-    paddingHorizontal: Spacing.lg,
-    paddingBottom: Spacing.xxl,
-    paddingTop: Spacing.xs,
-  },
-  content: { width: '100%', maxWidth: 720, alignSelf: 'center', gap: Spacing.lg },
-  titleBlock: { gap: Spacing.sm },
+  titleBlock: { gap: Spacing.sm, paddingTop: Spacing.xs, alignItems: 'flex-start' },
   banner: {
     flexDirection: 'row',
     gap: Spacing.md,
-    padding: Spacing.lg,
-    borderRadius: Radius.lg,
+    padding: Spacing.md,
+    borderRadius: Radius.md,
   },
-  cards: { flexDirection: 'row', gap: Spacing.md },
-  card: {
-    flex: 1,
-    padding: Spacing.lg,
-    borderRadius: Radius.lg,
-    borderWidth: StyleSheet.hairlineWidth,
-    gap: Spacing.xs,
-  },
-  cardLabel: { flexDirection: 'row', alignItems: 'center', gap: Spacing.xs + 2 },
-  cardValue: { fontSize: 18, marginTop: Spacing.xs },
-  section: {
-    padding: Spacing.lg,
-    borderRadius: Radius.lg,
-    borderWidth: StyleSheet.hairlineWidth,
-    gap: Spacing.sm,
-  },
-  bottomBar: {
+  note: {
     flexDirection: 'row',
     alignItems: 'center',
-    gap: Spacing.lg,
-    paddingHorizontal: Spacing.xl,
-    paddingTop: Spacing.md,
-    borderTopWidth: StyleSheet.hairlineWidth,
+    gap: Spacing.xs + 2,
+    paddingHorizontal: Spacing.lg,
+    paddingBottom: Spacing.sm,
+    marginTop: -Spacing.xs,
   },
 });
