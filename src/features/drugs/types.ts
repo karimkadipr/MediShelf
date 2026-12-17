@@ -10,8 +10,8 @@ export type DrugBase = {
   id: string;
   name: string;
   description: string;
-  /** Local calendar date, 'YYYY-MM-DD'. */
-  expirationDate: string;
+  /** Local calendar date, 'YYYY-MM-DD', or null when not recorded. */
+  expirationDate: string | null;
   quantity: number;
   createdAt: string;
   updatedAt: string;
@@ -34,7 +34,7 @@ export type PhotoDraft =
 export type DrugInput = {
   name: string;
   description: string;
-  expirationDate: string;
+  expirationDate: string | null;
   quantity: number;
   photos: PhotoDraft[];
 };

@@ -13,13 +13,16 @@ export type DrugStatus = 'expired' | 'expiringSoon' | 'lowStock' | 'ok';
 export type DrugFilter = 'all' | DrugStatus;
 export type DrugSort = 'expiry' | 'name' | 'quantity';
 
-type StockInfo = { name: string; expirationDate: string; quantity: number };
+type StockInfo = { name: string; expirationDate: string | null; quantity: number };
 
+/** Drugs without an expiry date are never expired or expiring soon. */
 export function isExpired(drug: StockInfo, today: Date): boolean {
+  if (!drug.expirationDate) return false;
   return daysUntil(drug.expirationDate, today) < 0;
 }
 
 export function isExpiringSoon(drug: StockInfo, today: Date): boolean {
+  if (!drug.expirationDate) return false;
   const days = daysUntil(drug.expirationDate, today);
   return days >= 0 && days <= EXPIRING_SOON_DAYS;
 }
@@ -83,7 +86,9 @@ const byName = (a: StockInfo, b: StockInfo) =>
   a.name.localeCompare(b.name, undefined, { sensitivity: 'base' });
 
 const COMPARATORS: Record<DrugSort, (a: StockInfo, b: StockInfo) => number> = {
-  expiry: (a, b) => a.expirationDate.localeCompare(b.expirationDate) || byName(a, b),
+  // Drugs without a date go last.
+  expiry: (a, b) =>
+    (a.expirationDate ?? '9999').localeCompare(b.expirationDate ?? '9999') || byName(a, b),
   name: byName,
   quantity: (a, b) => a.quantity - b.quantity || byName(a, b),
 };
@@ -108,7 +113,8 @@ export function queryInventory<T extends StockInfo>(
 }
 
 /** Human-friendly expiry, e.g. "Expired 3 days ago", "Expires in 12 days". */
-export function describeExpiry(expirationDate: string, today: Date): string {
+export function describeExpiry(expirationDate: string | null, today: Date): string {
+  if (!expirationDate) return 'No expiry date';
   const days = daysUntil(expirationDate, today);
   if (days < -1) return `Expired ${-days} days ago`;
   if (days === -1) return 'Expired yesterday';

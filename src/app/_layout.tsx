@@ -70,6 +70,7 @@ export default function RootLayout() {
           <Stack.Screen name="index" />
           <Stack.Screen name="drug/[id]" />
           <Stack.Screen name="drug-form" options={{ presentation: 'modal' }} />
+          <Stack.Screen name="bulk-add" options={{ presentation: 'modal' }} />
         </Stack>
       </SQLiteProvider>
       <StatusBar style="auto" />

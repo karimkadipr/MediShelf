@@ -34,6 +34,7 @@ const ICONS = {
   info: { ios: 'info.circle', android: 'info', web: 'info' },
   trash: { ios: 'trash', android: 'delete', web: 'delete' },
   more: { ios: 'ellipsis', android: 'more_horiz', web: 'more_horiz' },
+  stack: { ios: 'square.stack.3d.up', android: 'library_add', web: 'library_add' },
 } as const satisfies Record<string, SymbolViewProps['name']>;
 
 export type IconName = keyof typeof ICONS;

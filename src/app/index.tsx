@@ -26,6 +26,7 @@ export default function InventoryScreen() {
     [isTablet],
   );
   const addDrug = useCallback(() => router.push('/drug-form'), []);
+  const bulkAdd = useCallback(() => router.push('/bulk-add'), []);
   const editDrug = useCallback(
     (id: string) => router.push({ pathname: '/drug-form', params: { id } }),
     [],
@@ -44,6 +45,7 @@ export default function InventoryScreen() {
           selectedId={isTablet ? selectedId : null}
           onOpenDrug={openDrug}
           onAddDrug={addDrug}
+          onBulkAdd={bulkAdd}
         />
       </View>
 

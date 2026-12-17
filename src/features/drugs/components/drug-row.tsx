@@ -33,7 +33,11 @@ export const DrugRow = memo(function DrugRow({ drug, today, selected, onPress }:
     ? STATUS_TONES.lowStock.fg
     : 'textSecondary';
   const expiryColor: ThemeColor =
-    status === 'expired' || status === 'expiringSoon' ? STATUS_TONES[status].fg : 'textSecondary';
+    status === 'expired' || status === 'expiringSoon'
+      ? STATUS_TONES[status].fg
+      : drug.expirationDate
+        ? 'textSecondary'
+        : 'textTertiary';
 
   return (
     <Pressable

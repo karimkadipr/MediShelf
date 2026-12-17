@@ -31,13 +31,19 @@ type InventoryPaneProps = {
   selectedId?: string | null;
   onOpenDrug: (id: string) => void;
   onAddDrug: () => void;
+  onBulkAdd: () => void;
 };
 
 /**
  * Shopify "Products" layout: large title and primary action on the grey canvas,
  * then a white sheet holding search + sort, view tabs and the product rows.
  */
-export function InventoryPane({ selectedId, onOpenDrug, onAddDrug }: InventoryPaneProps) {
+export function InventoryPane({
+  selectedId,
+  onOpenDrug,
+  onAddDrug,
+  onBulkAdd,
+}: InventoryPaneProps) {
   const theme = useTheme();
   const db = useSQLiteContext();
   const insets = useSafeAreaInsets();
@@ -82,9 +88,10 @@ export function InventoryPane({ selectedId, onOpenDrug, onAddDrug }: InventoryPa
     <EmptyState
       icon="pill"
       title="Your shelf is empty"
-      message="Add a drug with a photo, its expiry date and how many you have. MediShelf will tell you when something needs attention."
+      message="Add your drugs with their expiry date and how many you have. MediShelf will tell you when something needs attention."
     >
       <Button label="Add your first drug" icon="add" onPress={onAddDrug} />
+      <Button label="Add several at once" icon="stack" variant="secondary" onPress={onBulkAdd} />
       {__DEV__ && (
         <Button
           label="Load sample data"
@@ -139,7 +146,19 @@ export function InventoryPane({ selectedId, onOpenDrug, onAddDrug }: InventoryPa
             </Text>
           )}
         </View>
-        {hasDrugs && <Button label="Add" icon="add" size="sm" onPress={onAddDrug} />}
+        {hasDrugs && (
+          <View style={styles.headerActions}>
+            <Button
+              label="Bulk add"
+              icon="stack"
+              variant="secondary"
+              size="sm"
+              onPress={onBulkAdd}
+              style={{ backgroundColor: theme.surface }}
+            />
+            <Button label="Add" icon="add" size="sm" onPress={onAddDrug} />
+          </View>
+        )}
       </View>
 
       <View style={[styles.sheet, { backgroundColor: theme.surface }]}>
@@ -227,6 +246,7 @@ const styles = StyleSheet.create({
     paddingBottom: Spacing.lg,
   },
   headerText: { flex: 1, gap: Spacing.xxs },
+  headerActions: { flexDirection: 'row', gap: Spacing.sm },
   sheet: {
     flex: 1,
     borderTopLeftRadius: Radius.xl,

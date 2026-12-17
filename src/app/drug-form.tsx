@@ -38,6 +38,7 @@ export default function DrugFormScreen() {
       key={drug?.id ?? 'new'}
       drug={drug ?? null}
       onCancel={() => router.back()}
+      onSwitchToBulk={() => router.replace('/bulk-add')}
       onSaved={(savedId) => {
         // In the tablet split view, show what was just saved.
         selectDrug(savedId);

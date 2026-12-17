@@ -122,3 +122,22 @@ describe('statusLabel', () => {
     expect(statusLabel('lowStock', 2)).toBe('Low stock');
   });
 });
+
+describe('drugs without an expiry date', () => {
+  const undated = (name: string, quantity: number) => ({ name, expirationDate: null, quantity });
+
+  it('are never expired or expiring, only low stock or ok', () => {
+    expect(getDrugStatus(undated('A', 100), today)).toBe('ok');
+    expect(getDrugStatus(undated('A', 2), today)).toBe('lowStock');
+    expect(describeExpiry(null, today)).toBe('No expiry date');
+  });
+
+  it('sort after dated drugs when sorting by expiry', () => {
+    const { items } = queryInventory(
+      [undated('A', 10), drug('B', 400, 10), drug('C', 10, 10)],
+      { search: '', filter: 'all', sort: 'expiry' },
+      today,
+    );
+    expect(items.map((d) => d.name)).toEqual(['C', 'B', 'A']);
+  });
+});

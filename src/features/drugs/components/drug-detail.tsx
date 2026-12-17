@@ -199,10 +199,13 @@ export function DrugDetail({ id, onBack, onEdit, onDeleted }: DrugDetailProps) {
             <ListRow
               separator
               label="Expiration date"
-              value={formatDate(drug.expirationDate)}
-              valueColor="text"
-              detail={describeExpiry(drug.expirationDate, today)}
-              detailColor={expiryTone}
+              value={drug.expirationDate ? formatDate(drug.expirationDate) : 'Add'}
+              valueColor={drug.expirationDate ? 'text' : 'link'}
+              detail={
+                drug.expirationDate ? describeExpiry(drug.expirationDate, today) : 'Not recorded'
+              }
+              detailColor={drug.expirationDate ? expiryTone : 'textTertiary'}
+              onPress={drug.expirationDate ? undefined : edit}
             />
           </Section>
 

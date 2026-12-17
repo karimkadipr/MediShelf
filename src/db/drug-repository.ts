@@ -7,7 +7,7 @@ type DrugRow = {
   id: string;
   name: string;
   description: string;
-  expiration_date: string;
+  expiration_date: string | null;
   quantity: number;
   created_at: string;
   updated_at: string;
@@ -20,7 +20,7 @@ type PhotoRow = { id: string; file_name: string; position: number };
 export type DrugRecord = {
   name: string;
   description: string;
-  expirationDate: string;
+  expirationDate: string | null;
   quantity: number;
   /** Ordered photo file names; the first is the cover. */
   photoFileNames: string[];
