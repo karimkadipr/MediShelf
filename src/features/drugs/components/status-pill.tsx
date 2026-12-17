@@ -5,6 +5,7 @@ import { Text } from '@/components/ui/text';
 import { Radius, Spacing, type ThemeColor } from '@/constants/theme';
 import { statusLabel, type DrugStatus } from '@/features/drugs/status';
 import { useTheme } from '@/hooks/use-theme';
+import { useI18n } from '@/i18n';
 
 /** Polaris badge tones: critical, warning, info, success. */
 export const STATUS_TONES: Record<DrugStatus, { fg: ThemeColor; bg: ThemeColor; icon: IconName }> =
@@ -24,13 +25,14 @@ type StatusPillProps = {
 /** Polaris-style badge: small rounded rectangle, soft fill, dark tinted text. */
 export function StatusPill({ status, quantity, size = 'sm' }: StatusPillProps) {
   const theme = useTheme();
+  const { t } = useI18n();
   const tone = STATUS_TONES[status];
   const md = size === 'md';
   return (
     <View style={[styles.badge, md && styles.badgeMd, { backgroundColor: theme[tone.bg] }]}>
       {md && <Icon name={tone.icon} size={14} color={tone.fg} weight="semibold" />}
       <Text variant={md ? 'label' : 'caption'} weight="600" color={tone.fg} numberOfLines={1}>
-        {statusLabel(status, quantity)}
+        {statusLabel(status, quantity, t)}
       </Text>
     </View>
   );

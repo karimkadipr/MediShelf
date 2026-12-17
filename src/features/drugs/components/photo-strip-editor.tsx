@@ -12,6 +12,7 @@ import { photoUri } from '@/features/drugs/photo-storage';
 import type { PhotoDraft } from '@/features/drugs/types';
 import { newId } from '@/lib/ids';
 import { useTheme } from '@/hooks/use-theme';
+import { useI18n } from '@/i18n';
 
 export const MAX_PHOTOS = 8;
 const TILE = 104;
@@ -32,6 +33,7 @@ type PhotoStripEditorProps = {
  */
 export function PhotoStripEditor({ photos, onChange, hasError }: PhotoStripEditorProps) {
   const theme = useTheme();
+  const { t } = useI18n();
   const [sourceSheetOpen, setSourceSheetOpen] = useState(false);
   const [activeKey, setActiveKey] = useState<string | null>(null);
   const remaining = MAX_PHOTOS - photos.length;
@@ -67,15 +69,15 @@ export function PhotoStripEditor({ photos, onChange, hasError }: PhotoStripEdito
         </View>
         <View style={styles.emptyText}>
           <Text variant="headline" align="center">
-            Add photos of the pack
+            {t.photos.emptyTitle}
           </Text>
           <Text variant="footnote" color="textSecondary" align="center">
-            The front and the expiry print help you find it later.
+            {t.photos.emptyBody}
           </Text>
         </View>
         <View style={styles.emptyActions}>
           <Button
-            label="Camera"
+            label={t.photos.camera}
             icon="camera"
             variant="secondary"
             size="md"
@@ -83,7 +85,7 @@ export function PhotoStripEditor({ photos, onChange, hasError }: PhotoStripEdito
             onPress={fromCamera}
           />
           <Button
-            label="Library"
+            label={t.photos.library}
             icon="library"
             variant="secondary"
             size="md"
@@ -108,7 +110,7 @@ export function PhotoStripEditor({ photos, onChange, hasError }: PhotoStripEdito
             key={photo.key}
             onPress={() => setActiveKey(photo.key)}
             accessibilityRole="button"
-            accessibilityLabel={`Photo ${index + 1}${index === 0 ? ', cover' : ''}. Options`}
+            accessibilityLabel={t.photos.tileA11y(index + 1, index === 0)}
             style={({ pressed }) => [
               styles.tile,
               styles.photoFrame,
@@ -126,7 +128,7 @@ export function PhotoStripEditor({ photos, onChange, hasError }: PhotoStripEdito
             {index === 0 && (
               <View style={styles.coverBadge}>
                 <Text variant="caption" weight="600" style={styles.coverText}>
-                  Cover
+                  {t.photos.cover}
                 </Text>
               </View>
             )}
@@ -137,7 +139,7 @@ export function PhotoStripEditor({ photos, onChange, hasError }: PhotoStripEdito
           <Pressable
             onPress={() => setSourceSheetOpen(true)}
             accessibilityRole="button"
-            accessibilityLabel="Add photo"
+            accessibilityLabel={t.photos.add}
             style={({ pressed }) => [
               styles.tile,
               styles.addTile,
@@ -147,7 +149,7 @@ export function PhotoStripEditor({ photos, onChange, hasError }: PhotoStripEdito
           >
             <Icon name="add" size={22} color="textSecondary" />
             <Text variant="footnote" weight="600" color="textSecondary">
-              Add
+              {t.common.add}
             </Text>
           </Pressable>
         )}
@@ -155,18 +157,18 @@ export function PhotoStripEditor({ photos, onChange, hasError }: PhotoStripEdito
 
       <OptionSheet
         visible={sourceSheetOpen}
-        title="Add a photo"
+        title={t.photos.addTitle}
         onClose={() => setSourceSheetOpen(false)}
         onSelect={(key) => (key === 'camera' ? fromCamera() : fromLibrary())}
         options={[
-          { key: 'camera', label: 'Take photo', icon: 'camera' },
-          { key: 'library', label: 'Choose from library', icon: 'library' },
+          { key: 'camera', label: t.photos.takePhoto, icon: 'camera' },
+          { key: 'library', label: t.photos.chooseLibrary, icon: 'library' },
         ]}
       />
 
       <OptionSheet
         visible={activeKey !== null}
-        title={activeIndex >= 0 ? `Photo ${activeIndex + 1}` : undefined}
+        title={activeIndex >= 0 ? t.photos.photoN(activeIndex + 1) : undefined}
         onClose={() => setActiveKey(null)}
         onSelect={(key) => {
           const target = activeKey;
@@ -176,9 +178,9 @@ export function PhotoStripEditor({ photos, onChange, hasError }: PhotoStripEdito
         }}
         options={[
           ...(activeIndex > 0
-            ? [{ key: 'cover', label: 'Make cover photo', icon: 'star' as const }]
+            ? [{ key: 'cover', label: t.photos.makeCover, icon: 'star' as const }]
             : []),
-          { key: 'remove', label: 'Remove photo', icon: 'delete', destructive: true },
+          { key: 'remove', label: t.photos.remove, icon: 'delete', destructive: true },
         ]}
       />
     </View>
@@ -213,7 +215,7 @@ const styles = StyleSheet.create({
   addTile: { alignItems: 'center', justifyContent: 'center', gap: Spacing.xxs },
   coverBadge: {
     position: 'absolute',
-    left: 6,
+    start: 6,
     bottom: 6,
     backgroundColor: 'rgba(0,0,0,0.62)',
     paddingHorizontal: 7,

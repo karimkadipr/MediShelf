@@ -15,6 +15,7 @@ import {
 import { useToday } from '@/features/drugs/hooks';
 import { describeExpiry, getDrugStatus } from '@/features/drugs/status';
 import { addDays, parseISODate } from '@/lib/dates';
+import { useI18n } from '@/i18n';
 
 type ExpiryFieldProps = {
   value: string | null;
@@ -31,6 +32,7 @@ type ExpiryFieldProps = {
  */
 export function ExpiryField({ value, onChange, error, onSubmitEditing, ref }: ExpiryFieldProps) {
   const today = useToday();
+  const { t } = useI18n();
   const [text, setText] = useState(() => (value ? expiryTextFromISO(value) : ''));
   const [focused, setFocused] = useState(false);
   const [touched, setTouched] = useState(false);
@@ -57,7 +59,7 @@ export function ExpiryField({ value, onChange, error, onSubmitEditing, ref }: Ex
   };
 
   const incomplete = touched && !focused && text.length > 0 && !value;
-  const shownError = incomplete ? 'Enter it like 03/2027, 03/27 or 15/03/2027.' : error;
+  const shownError = incomplete ? t.expiryField.invalid : error;
 
   const status = value
     ? getDrugStatus({ name: '', expirationDate: value, quantity: 999 }, today)
@@ -68,17 +70,17 @@ export function ExpiryField({ value, onChange, error, onSubmitEditing, ref }: Ex
   return (
     <>
       <FormField
-        label="Expiration date"
+        label={t.expiryField.label}
         optional
         error={shownError}
         focused={focused}
         hint={
           value ? (
             <Text variant="footnote" color={hintColor}>
-              {describeExpiry(value, today)}
+              {describeExpiry(value, today, t)}
             </Text>
           ) : focused ? (
-            'As printed on the pack. A month means its last day.'
+            t.expiryField.focusHint
           ) : undefined
         }
         trailing={
@@ -88,7 +90,7 @@ export function ExpiryField({ value, onChange, error, onSubmitEditing, ref }: Ex
             size={40}
             iconSize={20}
             onPress={() => setPickerOpen(true)}
-            accessibilityLabel="Pick expiration date from a calendar"
+            accessibilityLabel={t.expiryField.pickA11y}
           />
         }
       >
@@ -96,7 +98,7 @@ export function ExpiryField({ value, onChange, error, onSubmitEditing, ref }: Ex
           ref={ref}
           value={text}
           onChangeText={handleText}
-          placeholder="MM/YYYY"
+          placeholder={t.expiryField.placeholder}
           keyboardType="number-pad"
           returnKeyType={onSubmitEditing ? 'next' : 'done'}
           onSubmitEditing={() => {
@@ -106,8 +108,8 @@ export function ExpiryField({ value, onChange, error, onSubmitEditing, ref }: Ex
           }}
           submitBehavior={onSubmitEditing ? 'submit' : undefined}
           maxLength={10}
-          accessibilityLabel="Expiration date"
-          accessibilityHint="Type month and year, like 03 2027"
+          accessibilityLabel={t.expiryField.label}
+          accessibilityHint={t.expiryField.inputHint}
           onFocus={() => setFocused(true)}
           onBlur={() => {
             setFocused(false);

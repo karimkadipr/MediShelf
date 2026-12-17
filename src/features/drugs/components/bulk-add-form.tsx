@@ -13,7 +13,9 @@ import { OptionSheet } from '@/components/ui/option-sheet';
 import { QuantityStepper } from '@/components/ui/quantity-stepper';
 import { Text } from '@/components/ui/text';
 import { Radius } from '@/constants/theme';
-import { NAME_MAX, RequiredNote, validate } from '@/features/drugs/components/drug-form';
+import { CategoryField } from '@/features/categories/components/category-field';
+import { useCategories } from '@/features/categories/hooks';
+import { FormNote, NAME_MAX, validate } from '@/features/drugs/components/drug-form';
 import { ExpiryField } from '@/features/drugs/components/expiry-field';
 import { draftUri, MAX_PHOTOS } from '@/features/drugs/components/photo-strip-editor';
 import { saveDrug } from '@/features/drugs/drug-service';
@@ -21,6 +23,7 @@ import { capturePhoto, choosePhotos, runPhotoAction } from '@/features/drugs/pho
 import type { PhotoDraft } from '@/features/drugs/types';
 import { newId } from '@/lib/ids';
 import { useTheme } from '@/hooks/use-theme';
+import { useI18n } from '@/i18n';
 
 type BulkRow = {
   key: string;
@@ -62,6 +65,7 @@ type BulkAddFormProps = {
  */
 export function BulkAddForm({ onCancel, onSaved }: BulkAddFormProps) {
   const db = useSQLiteContext();
+  const { t } = useI18n();
   const scrollRef = useRef<FormScrollHandle>(null);
   const nameRefs = useRef(new Map<string, FormInputHandle>());
   const expiryRefs = useRef(new Map<string, FormInputHandle>());
@@ -71,9 +75,12 @@ export function BulkAddForm({ onCancel, onSaved }: BulkAddFormProps) {
   /** Card whose name gets focus as soon as it mounts. */
   const pendingFocus = useRef<string | null>(null);
   const [photoRowKey, setPhotoRowKey] = useState<string | null>(null);
+  /** Categories every drug in this batch goes into. */
+  const [categoryIds, setCategoryIds] = useState<string[]>([]);
+  const { categories } = useCategories();
 
   const filled = rows.filter((r) => !isBlank(r));
-  const invalidCount = filled.filter((r) => Object.keys(validate(r)).length > 0).length;
+  const invalidCount = filled.filter((r) => Object.keys(validate(r, t)).length > 0).length;
   const dirty = filled.length > 0;
 
   const updateRow = (key: string, patch: Partial<BulkRow>) =>
@@ -127,14 +134,10 @@ export function BulkAddForm({ onCancel, onSaved }: BulkAddFormProps) {
 
   const confirmDiscard = () => {
     if (!dirty) return onCancel();
-    Alert.alert(
-      'Discard these drugs?',
-      `${filled.length} ${filled.length === 1 ? 'drug' : 'drugs'} will not be added.`,
-      [
-        { text: 'Keep editing', style: 'cancel' },
-        { text: 'Discard', style: 'destructive', onPress: onCancel },
-      ],
-    );
+    Alert.alert(t.bulk.discardTitle, t.bulk.discardBody(filled.length), [
+      { text: t.common.keepEditing, style: 'cancel' },
+      { text: t.common.discard, style: 'destructive', onPress: onCancel },
+    ]);
   };
 
   const save = async () => {
@@ -144,6 +147,7 @@ export function BulkAddForm({ onCancel, onSaved }: BulkAddFormProps) {
       return;
     }
     const savedKeys = new Set<string>();
+    const batchCategoryIds = categoryIds.filter((id) => categories.some((c) => c.id === id));
     setProgress({ done: 0, total: filled.length });
     try {
       for (const row of filled) {
@@ -153,6 +157,7 @@ export function BulkAddForm({ onCancel, onSaved }: BulkAddFormProps) {
           expirationDate: row.expirationDate,
           quantity: row.quantity,
           photos: row.photos,
+          categoryIds: batchCategoryIds,
         });
         savedKeys.add(row.key);
         setProgress({ done: savedKeys.size, total: filled.length });
@@ -167,10 +172,10 @@ export function BulkAddForm({ onCancel, onSaved }: BulkAddFormProps) {
       // Keep only what still needs saving, so a retry doesn't create duplicates.
       setRows((current) => current.filter((r) => !savedKeys.has(r.key)));
       Alert.alert(
-        'Could not save everything',
+        t.bulk.partialTitle,
         savedKeys.size > 0
-          ? `${savedKeys.size} of ${filled.length} drugs were added. The rest are still here. Please try again.`
-          : 'Something went wrong while saving. Please try again.',
+          ? t.bulk.partialBody(savedKeys.size, filled.length)
+          : t.form.saveFailedBody,
       );
     }
   };
@@ -178,28 +183,28 @@ export function BulkAddForm({ onCancel, onSaved }: BulkAddFormProps) {
   const errorSummary = !submitted
     ? undefined
     : filled.length === 0
-      ? 'Fill in at least one drug before saving.'
-      : invalidCount === 1
-        ? 'One drug is missing its name.'
-        : invalidCount > 1
-          ? `${invalidCount} drugs are missing their name.`
-          : undefined;
+      ? t.bulk.emptySummary
+      : invalidCount > 0
+        ? t.bulk.missingNames(invalidCount)
+        : undefined;
 
   return (
     <>
       <Stack.Screen options={{ gestureEnabled: !dirty }} />
       <FormScreen
-        title="Bulk add"
+        title={t.bulk.title}
         scrollRef={scrollRef}
-        left={<Button label="Cancel" variant="secondary" size="sm" onPress={confirmDiscard} />}
+        left={
+          <Button label={t.common.cancel} variant="secondary" size="sm" onPress={confirmDiscard} />
+        }
         right={
           <Button
             label={
               progress
                 ? `${progress.done}/${progress.total}`
                 : filled.length > 0
-                  ? `Add ${filled.length}`
-                  : 'Add'
+                  ? t.bulk.addN(filled.length)
+                  : t.common.add
             }
             size="sm"
             onPress={save}
@@ -208,22 +213,22 @@ export function BulkAddForm({ onCancel, onSaved }: BulkAddFormProps) {
         }
         errorSummary={errorSummary}
       >
-        <RequiredNote text="Only the name is required. One card per drug: press return to jump to the next one, which copies the previous expiry date." />
+        <FormNote text={t.bulk.note} />
 
         {rows.map((row, index) => {
-          const errors = submitted && !isBlank(row) ? validate(row) : {};
+          const errors = submitted && !isBlank(row) ? validate(row, t) : {};
           const isLast = index === rows.length - 1;
           return (
             <FormGroup
               key={row.key}
-              title={row.name.trim() || `Drug ${index + 1}`}
+              title={row.name.trim() || t.bulk.drugN(index + 1)}
               accessory={
                 rows.length > 1 || !isBlank(row) ? (
                   <Pressable
                     onPress={() => removeRow(row.key)}
                     hitSlop={12}
                     accessibilityRole="button"
-                    accessibilityLabel={`Remove drug ${index + 1}`}
+                    accessibilityLabel={t.bulk.removeA11y(index + 1)}
                   >
                     {({ pressed }) => (
                       <Text
@@ -232,7 +237,7 @@ export function BulkAddForm({ onCancel, onSaved }: BulkAddFormProps) {
                         color="danger"
                         style={pressed && styles.pressed}
                       >
-                        Remove
+                        {t.bulk.remove}
                       </Text>
                     )}
                   </Pressable>
@@ -251,11 +256,11 @@ export function BulkAddForm({ onCancel, onSaved }: BulkAddFormProps) {
                     handle.focus();
                   }
                 }}
-                label="Name"
+                label={t.form.name}
                 required
                 value={row.name}
                 onChangeText={(name) => updateRow(row.key, { name })}
-                placeholder="e.g. Amoxicillin 1 g"
+                placeholder={t.bulk.namePlaceholder}
                 autoCapitalize="words"
                 autoCorrect={false}
                 returnKeyType="next"
@@ -279,7 +284,10 @@ export function BulkAddForm({ onCancel, onSaved }: BulkAddFormProps) {
               />
               <FormRow>
                 <Text variant="body" style={styles.flex}>
-                  Quantity
+                  {t.form.quantity}
+                  <Text variant="footnote" color="textTertiary">
+                    {`  ·  ${t.common.optional}`}
+                  </Text>
                 </Text>
                 <QuantityStepper
                   value={row.quantity}
@@ -290,22 +298,27 @@ export function BulkAddForm({ onCancel, onSaved }: BulkAddFormProps) {
           );
         })}
 
-        <Button label="Add another drug" icon="add" variant="secondary" onPress={addRow} />
+        <Button label={t.bulk.addAnother} icon="add" variant="secondary" onPress={addRow} />
 
         <FormGroup
-          title="Start from photos"
-          footer="Each photo becomes a new card. Type the name and expiry afterwards."
+          title={t.categories.bulkTitle}
+          accessory={t.common.optional}
+          footer={t.categories.bulkFooter}
         >
+          <CategoryField value={categoryIds} onChange={setCategoryIds} />
+        </FormGroup>
+
+        <FormGroup title={t.bulk.fromPhotos} footer={t.bulk.fromPhotosFooter}>
           <ActionRow
             icon="camera"
-            title="Take a photo"
-            detail="Snap one pack, then fill in its details"
+            title={t.bulk.takePhoto}
+            detail={t.bulk.takePhotoDetail}
             onPress={() => runPhotoAction(async () => addRowsFromPhotos(await capturePhoto()))}
           />
           <ActionRow
             icon="library"
-            title="Choose from library"
-            detail={`Pick up to ${MAX_IMPORT} photos at once`}
+            title={t.bulk.chooseLibrary}
+            detail={t.bulk.chooseLibraryDetail(MAX_IMPORT)}
             onPress={() =>
               runPhotoAction(async () => addRowsFromPhotos(await choosePhotos(MAX_IMPORT)))
             }
@@ -315,17 +328,17 @@ export function BulkAddForm({ onCancel, onSaved }: BulkAddFormProps) {
 
       <OptionSheet
         visible={photoRowKey !== null}
-        title="Photos"
+        title={t.photos.title}
         onClose={() => setPhotoRowKey(null)}
         onSelect={handlePhotoOption}
         options={[
-          { key: 'camera', label: 'Take photo', icon: 'camera' },
-          { key: 'library', label: 'Choose from library', icon: 'library' },
+          { key: 'camera', label: t.photos.takePhoto, icon: 'camera' },
+          { key: 'library', label: t.photos.chooseLibrary, icon: 'library' },
           ...(photoRow && photoRow.photos.length > 0
             ? [
                 {
                   key: 'clear',
-                  label: photoRow.photos.length === 1 ? 'Remove photo' : 'Remove all photos',
+                  label: photoRow.photos.length === 1 ? t.photos.remove : t.photos.removeAll,
                   icon: 'delete' as const,
                   destructive: true,
                 },
@@ -339,12 +352,13 @@ export function BulkAddForm({ onCancel, onSaved }: BulkAddFormProps) {
 
 function PhotoSlot({ photos, onPress }: { photos: PhotoDraft[]; onPress: () => void }) {
   const theme = useTheme();
+  const { t } = useI18n();
   const cover = photos[0];
   return (
     <Pressable
       onPress={onPress}
       accessibilityRole="button"
-      accessibilityLabel={cover ? `${photos.length} photos. Change` : 'Add photo'}
+      accessibilityLabel={cover ? t.photos.slotA11y(photos.length) : t.photos.add}
       style={({ pressed }) => [
         styles.slot,
         { backgroundColor: theme.surfaceAlt, borderColor: theme.border },
@@ -419,7 +433,7 @@ const styles = StyleSheet.create({
   },
   slotCount: {
     position: 'absolute',
-    right: 4,
+    end: 4,
     bottom: 4,
     minWidth: 20,
     paddingHorizontal: 5,

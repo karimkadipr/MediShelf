@@ -1,0 +1,10 @@
+{
+  "ios": {
+    "CFBundleDisplayName": "MediShelf",
+    "NSCameraUsageDescription": "يستخدم MediShelf الكاميرا لتصوير علب أدويتك.",
+    "NSPhotoLibraryUsageDescription": "يصل MediShelf إلى صورك لتتمكن من إرفاق صور علب أدويتك."
+  },
+  "android": {
+    "app_name": "MediShelf"
+  }
+}

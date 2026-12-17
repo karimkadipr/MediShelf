@@ -8,6 +8,7 @@ import { Text } from '@/components/ui/text';
 import { Radius, Spacing } from '@/constants/theme';
 import { toISODate } from '@/lib/dates';
 import { useIsDark, useTheme } from '@/hooks/use-theme';
+import { useI18n } from '@/i18n';
 
 type ExpiryPickerProps = {
   open: boolean;
@@ -21,6 +22,7 @@ type ExpiryPickerProps = {
 export function ExpiryPicker({ open, initial, onClose, onPick }: ExpiryPickerProps) {
   const theme = useTheme();
   const isDark = useIsDark();
+  const { t, direction } = useI18n();
   const [draft, setDraft] = useState<Date>(initial);
   const [wasOpen, setWasOpen] = useState(open);
 
@@ -55,13 +57,13 @@ export function ExpiryPicker({ open, initial, onClose, onPick }: ExpiryPickerPro
       onRequestClose={onClose}
       supportedOrientations={['portrait', 'landscape']}
     >
-      <View style={styles.root}>
+      <View style={[styles.root, { direction }]}>
         <Animated.View entering={FadeIn.duration(180)} style={StyleSheet.absoluteFill}>
           <Pressable
             style={[StyleSheet.absoluteFill, { backgroundColor: theme.backdrop }]}
             onPress={onClose}
             accessibilityRole="button"
-            accessibilityLabel="Close date picker"
+            accessibilityLabel={t.expiryField.closePicker}
           />
         </Animated.View>
         <Animated.View
@@ -70,7 +72,7 @@ export function ExpiryPicker({ open, initial, onClose, onPick }: ExpiryPickerPro
           style={[styles.card, { backgroundColor: theme.surface }]}
         >
           <Text variant="headline" align="center">
-            Expiration date
+            {t.expiryField.label}
           </Text>
           <DateTimePicker
             value={draft}
@@ -83,14 +85,14 @@ export function ExpiryPicker({ open, initial, onClose, onPick }: ExpiryPickerPro
           />
           <View style={styles.actions}>
             <Button
-              label="Cancel"
+              label={t.common.cancel}
               variant="secondary"
               size="md"
               style={styles.flex}
               onPress={onClose}
             />
             <Button
-              label="Done"
+              label={t.common.done}
               size="md"
               style={styles.flex}
               onPress={() => {

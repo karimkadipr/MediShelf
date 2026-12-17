@@ -10,11 +10,14 @@ import { Icon } from '@/components/ui/icon';
 import { QuantityStepper } from '@/components/ui/quantity-stepper';
 import { Text } from '@/components/ui/text';
 import { Radius, Spacing } from '@/constants/theme';
+import { CategoryField } from '@/features/categories/components/category-field';
+import { useCategories } from '@/features/categories/hooks';
 import { ExpiryField } from '@/features/drugs/components/expiry-field';
 import { MAX_PHOTOS, PhotoStripEditor } from '@/features/drugs/components/photo-strip-editor';
 import { saveDrug } from '@/features/drugs/drug-service';
 import type { Drug, PhotoDraft } from '@/features/drugs/types';
 import { useTheme } from '@/hooks/use-theme';
+import { useI18n, type Strings } from '@/i18n';
 
 type FormValues = {
   name: string;
@@ -22,29 +25,39 @@ type FormValues = {
   expirationDate: string | null;
   quantity: number;
   photos: PhotoDraft[];
+  categoryIds: string[];
 };
 
 type Errors = Partial<Record<'name', string>>;
 
 export const NAME_MAX = 120;
 
-function toFormValues(drug: Drug | null): FormValues {
-  if (!drug) return { name: '', description: '', expirationDate: null, quantity: 0, photos: [] };
+function toFormValues(drug: Drug | null, initialCategoryIds: string[] = []): FormValues {
+  if (!drug) {
+    return {
+      name: '',
+      description: '',
+      expirationDate: null,
+      quantity: 0,
+      photos: [],
+      categoryIds: initialCategoryIds,
+    };
+  }
   return {
     name: drug.name,
     description: drug.description,
     expirationDate: drug.expirationDate,
     quantity: drug.quantity,
     photos: drug.photos.map((p) => ({ kind: 'stored', key: p.id, fileName: p.fileName })),
+    categoryIds: drug.categoryIds,
   };
 }
 
 /** Only the name is required; photos, expiry, quantity and description can come later. */
-export function validate(values: { name: string }): Errors {
+export function validate(values: { name: string }, t: Strings): Errors {
   const errors: Errors = {};
-  if (!values.name.trim()) errors.name = 'Enter the drug name.';
-  else if (values.name.trim().length > NAME_MAX)
-    errors.name = `Keep it under ${NAME_MAX} characters.`;
+  if (!values.name.trim()) errors.name = t.form.nameMissing;
+  else if (values.name.trim().length > NAME_MAX) errors.name = t.form.nameTooLong(NAME_MAX);
   return errors;
 }
 
@@ -54,7 +67,8 @@ function sameValues(a: FormValues, b: FormValues): boolean {
     a.description === b.description &&
     a.expirationDate === b.expirationDate &&
     a.quantity === b.quantity &&
-    a.photos.map((p) => p.key).join() === b.photos.map((p) => p.key).join()
+    a.photos.map((p) => p.key).join() === b.photos.map((p) => p.key).join() &&
+    [...a.categoryIds].sort().join() === [...b.categoryIds].sort().join()
   );
 }
 
@@ -64,19 +78,29 @@ type DrugFormProps = {
   onSaved: (id: string) => void;
   /** Offered on the "New drug" form only. */
   onSwitchToBulk?: () => void;
+  /** Categories ticked on a new drug, e.g. the one the inventory is filtered by. */
+  initialCategoryIds?: string[];
 };
 
-export function DrugForm({ drug, onCancel, onSaved, onSwitchToBulk }: DrugFormProps) {
+export function DrugForm({
+  drug,
+  onCancel,
+  onSaved,
+  onSwitchToBulk,
+  initialCategoryIds,
+}: DrugFormProps) {
   const db = useSQLiteContext();
+  const { t } = useI18n();
   const expiryRef = useRef<FormInputHandle>(null);
-  const [initial] = useState(() => toFormValues(drug));
+  const { categories } = useCategories();
+  const [initial] = useState(() => toFormValues(drug, initialCategoryIds));
   const [values, setValues] = useState<FormValues>(initial);
   const [submitted, setSubmitted] = useState(false);
   const [saving, setSaving] = useState(false);
 
   const isEdit = drug !== null;
   const dirty = !sameValues(values, initial);
-  const errors = submitted ? validate(values) : {};
+  const errors = submitted ? validate(values, t) : {};
   const errorCount = Object.keys(errors).length;
 
   const set = <K extends keyof FormValues>(key: K, value: FormValues[K]) =>
@@ -84,19 +108,15 @@ export function DrugForm({ drug, onCancel, onSaved, onSwitchToBulk }: DrugFormPr
 
   const confirmDiscard = (then: () => void) => {
     if (!dirty) return then();
-    Alert.alert(
-      'Discard changes?',
-      isEdit ? 'Your changes to this drug will be lost.' : 'This drug will not be added.',
-      [
-        { text: 'Keep editing', style: 'cancel' },
-        { text: 'Discard', style: 'destructive', onPress: then },
-      ],
-    );
+    Alert.alert(t.form.discardTitle, isEdit ? t.form.discardEdit : t.form.discardNew, [
+      { text: t.common.keepEditing, style: 'cancel' },
+      { text: t.common.discard, style: 'destructive', onPress: then },
+    ]);
   };
 
   const submit = async () => {
     setSubmitted(true);
-    if (Object.keys(validate(values)).length > 0) return;
+    if (Object.keys(validate(values, t)).length > 0) return;
     setSaving(true);
     try {
       const id = await saveDrug(
@@ -107,6 +127,8 @@ export function DrugForm({ drug, onCancel, onSaved, onSwitchToBulk }: DrugFormPr
           expirationDate: values.expirationDate,
           quantity: values.quantity,
           photos: values.photos,
+          // Skip a category deleted while the form was open.
+          categoryIds: values.categoryIds.filter((id) => categories.some((c) => c.id === id)),
         },
         drug?.id,
       );
@@ -114,7 +136,7 @@ export function DrugForm({ drug, onCancel, onSaved, onSwitchToBulk }: DrugFormPr
     } catch (error) {
       console.error(error);
       setSaving(false);
-      Alert.alert('Could not save', 'Something went wrong while saving. Please try again.');
+      Alert.alert(t.form.saveFailed, t.form.saveFailedBody);
     }
   };
 
@@ -123,10 +145,10 @@ export function DrugForm({ drug, onCancel, onSaved, onSwitchToBulk }: DrugFormPr
       {/* Block the swipe-to-dismiss gesture while there are unsaved changes. */}
       <Stack.Screen options={{ gestureEnabled: !dirty }} />
       <FormScreen
-        title={isEdit ? 'Edit drug' : 'New drug'}
+        title={isEdit ? t.form.editTitle : t.form.newTitle}
         left={
           <Button
-            label="Cancel"
+            label={t.common.cancel}
             variant="secondary"
             size="sm"
             onPress={() => confirmDiscard(onCancel)}
@@ -134,25 +156,23 @@ export function DrugForm({ drug, onCancel, onSaved, onSwitchToBulk }: DrugFormPr
         }
         right={
           <Button
-            label={isEdit ? 'Save' : 'Add'}
+            label={isEdit ? t.common.save : t.common.add}
             size="sm"
             onPress={submit}
             loading={saving}
             disabled={isEdit ? !dirty : !values.name.trim()}
           />
         }
-        errorSummary={errorCount > 0 ? 'Give the drug a name to save it.' : undefined}
+        errorSummary={errorCount > 0 ? t.form.nameSummary : undefined}
       >
-        {!isEdit && <RequiredNote />}
-
         <FormGroup>
           <FormTextField
-            label="Name"
+            label={t.form.name}
             required
             autoFocus={!isEdit}
             value={values.name}
             onChangeText={(text) => set('name', text)}
-            placeholder="e.g. Paracetamol 500 mg"
+            placeholder={t.form.namePlaceholder}
             autoCapitalize="words"
             autoCorrect={false}
             returnKeyType="next"
@@ -164,18 +184,18 @@ export function DrugForm({ drug, onCancel, onSaved, onSwitchToBulk }: DrugFormPr
         </FormGroup>
 
         <FormGroup
-          title="Photos"
+          title={t.photos.title}
           accessory={
-            values.photos.length > 0 ? `${values.photos.length} of ${MAX_PHOTOS}` : 'Optional'
+            values.photos.length > 0
+              ? t.photos.countOf(values.photos.length, MAX_PHOTOS)
+              : t.common.optional
           }
-          footer={
-            values.photos.length > 0 ? 'Tap a photo to make it the cover or remove it.' : undefined
-          }
+          footer={values.photos.length > 0 ? t.photos.tapHint : undefined}
         >
           <PhotoStripEditor photos={values.photos} onChange={(photos) => set('photos', photos)} />
         </FormGroup>
 
-        <FormGroup title="Stock">
+        <FormGroup title={t.form.stock}>
           <ExpiryField
             ref={expiryRef}
             value={values.expirationDate}
@@ -183,22 +203,31 @@ export function DrugForm({ drug, onCancel, onSaved, onSwitchToBulk }: DrugFormPr
           />
           <FormRow>
             <View style={styles.flex}>
-              <Text variant="body">Quantity</Text>
+              <Text variant="body">
+                {t.form.quantity}
+                <Text variant="footnote" color="textTertiary">
+                  {`  ·  ${t.common.optional}`}
+                </Text>
+              </Text>
               <Text variant="footnote" color="textSecondary">
-                Units on the shelf
+                {t.form.quantityHint}
               </Text>
             </View>
             <QuantityStepper value={values.quantity} onChange={(q) => set('quantity', q)} />
           </FormRow>
         </FormGroup>
 
-        <FormGroup title="Notes">
+        <FormGroup title={t.categories.title} accessory={t.common.optional}>
+          <CategoryField value={values.categoryIds} onChange={(ids) => set('categoryIds', ids)} />
+        </FormGroup>
+
+        <FormGroup title={t.form.notes}>
           <FormTextField
-            label="Description"
+            label={t.form.description}
             optional
             value={values.description}
             onChangeText={(text) => set('description', text)}
-            placeholder="Dosage, form, pack size, storage notes"
+            placeholder={t.form.descriptionPlaceholder}
             multiline
           />
         </FormGroup>
@@ -211,7 +240,7 @@ export function DrugForm({ drug, onCancel, onSaved, onSwitchToBulk }: DrugFormPr
           >
             <Icon name="stack" size={18} color="link" />
             <Text variant="subhead" weight="600" color="link">
-              Adding several drugs? Use bulk add
+              {t.form.switchToBulk}
             </Text>
           </Pressable>
         )}
@@ -220,12 +249,8 @@ export function DrugForm({ drug, onCancel, onSaved, onSwitchToBulk }: DrugFormPr
   );
 }
 
-/** States the one rule of the form up front. */
-export function RequiredNote({
-  text = 'Only the name is required. You can add the rest now or later.',
-}: {
-  text?: string;
-}) {
+/** A short tip shown at the top of a form. */
+export function FormNote({ text }: { text: string }) {
   const theme = useTheme();
   return (
     <View style={[styles.note, { backgroundColor: theme.surface, borderColor: theme.border }]}>

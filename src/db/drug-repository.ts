@@ -1,5 +1,6 @@
 import type { SQLiteDatabase } from 'expo-sqlite';
 
+import { replaceDrugCategories } from '@/db/category-repository';
 import type { Drug, DrugPhoto, DrugSummary } from '@/features/drugs/types';
 import { newId } from '@/lib/ids';
 
@@ -11,7 +12,13 @@ type DrugRow = {
   quantity: number;
   created_at: string;
   updated_at: string;
+  /** Comma-separated category ids (UUIDs never contain commas), or null. */
+  category_ids: string | null;
 };
+
+/** Selects a drug row `d` with its category ids. */
+const DRUG_COLUMNS = `d.*,
+  (SELECT GROUP_CONCAT(dc.category_id) FROM drug_categories dc WHERE dc.drug_id = d.id) AS category_ids`;
 
 type DrugSummaryRow = DrugRow & { cover_file_name: string | null; photo_count: number };
 
@@ -24,6 +31,7 @@ export type DrugRecord = {
   quantity: number;
   /** Ordered photo file names; the first is the cover. */
   photoFileNames: string[];
+  categoryIds: string[];
 };
 
 function mapBase(row: DrugRow) {
@@ -35,12 +43,13 @@ function mapBase(row: DrugRow) {
     quantity: row.quantity,
     createdAt: row.created_at,
     updatedAt: row.updated_at,
+    categoryIds: row.category_ids ? row.category_ids.split(',') : [],
   };
 }
 
 export async function listDrugs(db: SQLiteDatabase): Promise<DrugSummary[]> {
   const rows = await db.getAllAsync<DrugSummaryRow>(`
-    SELECT d.*,
+    SELECT ${DRUG_COLUMNS},
       (SELECT p.file_name FROM drug_photos p WHERE p.drug_id = d.id ORDER BY p.position LIMIT 1) AS cover_file_name,
       (SELECT COUNT(*) FROM drug_photos p WHERE p.drug_id = d.id) AS photo_count
     FROM drugs d
@@ -53,7 +62,10 @@ export async function listDrugs(db: SQLiteDatabase): Promise<DrugSummary[]> {
 }
 
 export async function getDrug(db: SQLiteDatabase, id: string): Promise<Drug | null> {
-  const row = await db.getFirstAsync<DrugRow>('SELECT * FROM drugs WHERE id = ?', id);
+  const row = await db.getFirstAsync<DrugRow>(
+    `SELECT ${DRUG_COLUMNS} FROM drugs d WHERE d.id = ?`,
+    id,
+  );
   if (!row) return null;
   const photos = await db.getAllAsync<PhotoRow>(
     'SELECT id, file_name, position FROM drug_photos WHERE drug_id = ? ORDER BY position',
@@ -106,6 +118,7 @@ export async function insertDrug(db: SQLiteDatabase, record: DrugRecord): Promis
       now,
     );
     await replacePhotos(db, id, record.photoFileNames);
+    await replaceDrugCategories(db, id, record.categoryIds);
   });
   return id;
 }
@@ -127,6 +140,7 @@ export async function updateDrugRecord(
       id,
     );
     await replacePhotos(db, id, record.photoFileNames);
+    await replaceDrugCategories(db, id, record.categoryIds);
   });
 }
 

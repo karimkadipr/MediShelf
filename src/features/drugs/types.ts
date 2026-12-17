@@ -15,6 +15,8 @@ export type DrugBase = {
   quantity: number;
   createdAt: string;
   updatedAt: string;
+  /** Ids of the categories the drug is in (any number). */
+  categoryIds: string[];
 };
 
 /** Lightweight shape used by the inventory list. */
@@ -37,4 +39,5 @@ export type DrugInput = {
   expirationDate: string | null;
   quantity: number;
   photos: PhotoDraft[];
+  categoryIds: string[];
 };

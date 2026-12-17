@@ -8,6 +8,7 @@ import { InventoryPane } from '@/features/drugs/components/inventory-pane';
 import { selectDrug, useSelectedDrugId } from '@/features/drugs/selection';
 import { useLayout } from '@/hooks/use-layout';
 import { useTheme } from '@/hooks/use-theme';
+import { useI18n } from '@/i18n';
 
 /**
  * Phone: the inventory list; rows push the detail screen.
@@ -15,6 +16,7 @@ import { useTheme } from '@/hooks/use-theme';
  */
 export default function InventoryScreen() {
   const theme = useTheme();
+  const { t } = useI18n();
   const { isTablet, listPaneWidth } = useLayout();
   const selectedId = useSelectedDrugId();
 
@@ -25,8 +27,18 @@ export default function InventoryScreen() {
     },
     [isTablet],
   );
-  const addDrug = useCallback(() => router.push('/drug-form'), []);
+  const addDrug = useCallback(
+    (categoryId?: string) =>
+      router.push({ pathname: '/drug-form', params: categoryId ? { categoryId } : {} }),
+    [],
+  );
+  const manageCategories = useCallback(() => router.push('/categories'), []);
+  const openCategory = useCallback(
+    (id: string) => router.push({ pathname: '/categories/[id]', params: { id } }),
+    [],
+  );
   const bulkAdd = useCallback(() => router.push('/bulk-add'), []);
+  const openSettings = useCallback(() => router.push('/settings'), []);
   const editDrug = useCallback(
     (id: string) => router.push({ pathname: '/drug-form', params: { id } }),
     [],
@@ -46,6 +58,9 @@ export default function InventoryScreen() {
           onOpenDrug={openDrug}
           onAddDrug={addDrug}
           onBulkAdd={bulkAdd}
+          onOpenSettings={openSettings}
+          onManageCategories={manageCategories}
+          onOpenCategory={openCategory}
         />
       </View>
 
@@ -62,8 +77,8 @@ export default function InventoryScreen() {
             <View style={styles.placeholder}>
               <EmptyState
                 icon="pill"
-                title="Select a drug"
-                message="Choose a drug from the list to see its photos, stock and expiry details."
+                title={t.inventory.selectTitle}
+                message={t.inventory.selectMessage}
               />
             </View>
           )}
@@ -76,6 +91,6 @@ export default function InventoryScreen() {
 const styles = StyleSheet.create({
   container: { flex: 1, flexDirection: 'row' },
   fill: { flex: 1 },
-  listPane: { borderRightWidth: StyleSheet.hairlineWidth },
+  listPane: { borderEndWidth: StyleSheet.hairlineWidth },
   placeholder: { flex: 1, justifyContent: 'center' },
 });

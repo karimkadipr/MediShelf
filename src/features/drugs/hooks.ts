@@ -7,7 +7,8 @@ import { getDrug, listDrugs } from '@/db/drug-repository';
 import type { Drug, DrugSummary } from '@/features/drugs/types';
 import { startOfDay } from '@/lib/dates';
 
-function useDataVersion() {
+/** Bumps on every write, so hooks that read SQLite know to re-query. */
+export function useDataVersion() {
   return useSyncExternalStore(subscribeToDataChanges, getDataVersion);
 }
 

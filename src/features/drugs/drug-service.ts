@@ -41,6 +41,7 @@ export async function saveDrug(
       expirationDate: input.expirationDate,
       quantity: input.quantity,
       photoFileNames,
+      categoryIds: input.categoryIds,
     };
 
     let id: string;

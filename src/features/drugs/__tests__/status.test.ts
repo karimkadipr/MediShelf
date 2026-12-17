@@ -1,6 +1,7 @@
 import { describe, expect, it } from '@jest/globals';
 
 import { addDays, toISODate } from '@/lib/dates';
+import { en } from '@/i18n/strings/en';
 
 import {
   describeExpiry,
@@ -98,6 +99,30 @@ describe('queryInventory', () => {
     expect(counts.expired).toBe(1);
   });
 
+  it('narrows to a category, and counts within it', () => {
+    const tagged = [
+      { ...drug('Ibuprofen', 400, 2), categoryIds: ['nsaid', 'pain'] },
+      { ...drug('Aspirin', 5, 3), categoryIds: ['nsaid'] },
+      { ...drug('Paracetamol', 12, 40), categoryIds: ['pain'] },
+      drug('Zinc', 300, 50),
+    ];
+    const { items, counts } = queryInventory(
+      tagged,
+      { search: '', filter: 'all', sort: 'name', categoryId: 'nsaid' },
+      today,
+    );
+    expect(items.map((d) => d.name)).toEqual(['Aspirin', 'Ibuprofen']);
+    expect(counts.all).toBe(2);
+    expect(counts.expiringSoon).toBe(1);
+
+    const all = queryInventory(
+      tagged,
+      { search: '', filter: 'all', sort: 'name', categoryId: null },
+      today,
+    );
+    expect(all.items).toHaveLength(4);
+  });
+
   it('does not mutate the input', () => {
     const copy = [...drugs];
     queryInventory(drugs, { search: '', filter: 'all', sort: 'name' }, today);
@@ -107,19 +132,19 @@ describe('queryInventory', () => {
 
 describe('describeExpiry', () => {
   it('describes relative expiry', () => {
-    expect(describeExpiry(inDays(-3), today)).toBe('Expired 3 days ago');
-    expect(describeExpiry(inDays(-1), today)).toBe('Expired yesterday');
-    expect(describeExpiry(inDays(0), today)).toBe('Expires today');
-    expect(describeExpiry(inDays(1), today)).toBe('Expires tomorrow');
-    expect(describeExpiry(inDays(12), today)).toBe('Expires in 12 days');
-    expect(describeExpiry('2028-03-12', today)).toBe('Expires 12 Mar 2028');
+    expect(describeExpiry(inDays(-3), today, en)).toBe('Expired 3 days ago');
+    expect(describeExpiry(inDays(-1), today, en)).toBe('Expired yesterday');
+    expect(describeExpiry(inDays(0), today, en)).toBe('Expires today');
+    expect(describeExpiry(inDays(1), today, en)).toBe('Expires tomorrow');
+    expect(describeExpiry(inDays(12), today, en)).toBe('Expires in 12 days');
+    expect(describeExpiry('2028-03-12', today, en)).toBe('Expires 12 Mar 2028');
   });
 });
 
 describe('statusLabel', () => {
   it('says out of stock at zero', () => {
-    expect(statusLabel('lowStock', 0)).toBe('Out of stock');
-    expect(statusLabel('lowStock', 2)).toBe('Low stock');
+    expect(statusLabel('lowStock', 0, en)).toBe('Out of stock');
+    expect(statusLabel('lowStock', 2, en)).toBe('Low stock');
   });
 });
 
@@ -129,7 +154,7 @@ describe('drugs without an expiry date', () => {
   it('are never expired or expiring, only low stock or ok', () => {
     expect(getDrugStatus(undated('A', 100), today)).toBe('ok');
     expect(getDrugStatus(undated('A', 2), today)).toBe('lowStock');
-    expect(describeExpiry(null, today)).toBe('No expiry date');
+    expect(describeExpiry(null, today, en)).toBe('No expiry date');
   });
 
   it('sort after dated drugs when sorting by expiry', () => {

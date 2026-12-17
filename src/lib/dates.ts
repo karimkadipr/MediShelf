@@ -40,19 +40,34 @@ export function daysUntil(iso: string, today: Date): number {
   return Math.round(diff / MS_PER_DAY);
 }
 
-/** e.g. "12 Mar 2027". */
-const MONTHS = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
+const EN_MONTHS = [
+  'Jan',
+  'Feb',
+  'Mar',
+  'Apr',
+  'May',
+  'Jun',
+  'Jul',
+  'Aug',
+  'Sep',
+  'Oct',
+  'Nov',
+  'Dec',
+];
 
-function formatDay(date: Date): string {
-  return `${date.getDate()} ${MONTHS[date.getMonth()]} ${date.getFullYear()}`;
+function formatDay(date: Date, months: readonly string[]): string {
+  return `${date.getDate()} ${months[date.getMonth()]} ${date.getFullYear()}`;
 }
 
-/** "12 Mar 2027". Built by hand so every platform and locale renders it identically. */
-export function formatDate(iso: string): string {
-  return formatDay(parseISODate(iso));
+/**
+ * "12 Mar 2027" / "12 mars 2027" / "12 مارس 2027". Built by hand from the language's
+ * month names so every platform renders it identically, with Western digits.
+ */
+export function formatDate(iso: string, months: readonly string[] = EN_MONTHS): string {
+  return formatDay(parseISODate(iso), months);
 }
 
 /** Formats a stored timestamp (ISO instant) as a calendar date. */
-export function formatTimestamp(timestamp: string): string {
-  return formatDay(new Date(timestamp));
+export function formatTimestamp(timestamp: string, months: readonly string[] = EN_MONTHS): string {
+  return formatDay(new Date(timestamp), months);
 }

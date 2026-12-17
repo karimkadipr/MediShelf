@@ -2,6 +2,7 @@ import { StyleSheet, Text as RNText, type TextProps as RNTextProps } from 'react
 
 import type { ThemeColor } from '@/constants/theme';
 import { useTheme } from '@/hooks/use-theme';
+import { useI18n } from '@/i18n';
 
 /**
  * Type scale (Polaris-mobile flavoured):
@@ -33,11 +34,15 @@ export function Text({
   ...rest
 }: TextProps) {
   const theme = useTheme();
+  const { isRTL } = useI18n();
   return (
     <RNText
       maxFontSizeMultiplier={1.6}
       style={[
         styles[variant],
+        // Paragraphs follow the app's language, not the device's (Arabic UI on an
+        // English phone, or the reverse), so the natural alignment is set explicitly.
+        isRTL ? styles.rtl : styles.ltr,
         { color: theme[color] },
         weight && { fontWeight: weight },
         align && { textAlign: align },
@@ -59,4 +64,6 @@ const styles = StyleSheet.create({
   caption: { fontSize: 12, lineHeight: 16, fontWeight: '500' },
   label: { fontSize: 13, lineHeight: 18, fontWeight: '600' },
   tabular: { fontVariant: ['tabular-nums'] },
+  ltr: { textAlign: 'left', writingDirection: 'ltr' },
+  rtl: { textAlign: 'right', writingDirection: 'rtl' },
 });

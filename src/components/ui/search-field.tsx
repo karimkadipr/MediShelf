@@ -3,6 +3,7 @@ import { Pressable, StyleSheet, TextInput, View } from 'react-native';
 import { Icon } from '@/components/ui/icon';
 import { ControlHeight, Radius, Spacing } from '@/constants/theme';
 import { useTheme } from '@/hooks/use-theme';
+import { useI18n } from '@/i18n';
 
 type SearchFieldProps = {
   value: string;
@@ -10,8 +11,9 @@ type SearchFieldProps = {
   placeholder?: string;
 };
 
-export function SearchField({ value, onChangeText, placeholder = 'Search' }: SearchFieldProps) {
+export function SearchField({ value, onChangeText, placeholder }: SearchFieldProps) {
   const theme = useTheme();
+  const { t, isRTL } = useI18n();
   return (
     <View style={[styles.container, { backgroundColor: theme.surfaceAlt }]}>
       <Icon name="search" size={18} color="textSecondary" />
@@ -20,7 +22,7 @@ export function SearchField({ value, onChangeText, placeholder = 'Search' }: Sea
         onChangeText={onChangeText}
         placeholder={placeholder}
         placeholderTextColor={theme.textTertiary}
-        style={[styles.input, { color: theme.text }]}
+        style={[styles.input, { color: theme.text, textAlign: isRTL ? 'right' : 'left' }]}
         selectionColor={theme.focus}
         autoCorrect={false}
         autoCapitalize="none"
@@ -34,7 +36,7 @@ export function SearchField({ value, onChangeText, placeholder = 'Search' }: Sea
           onPress={() => onChangeText('')}
           hitSlop={12}
           accessibilityRole="button"
-          accessibilityLabel="Clear search"
+          accessibilityLabel={t.inventory.clearSearch}
         >
           <Icon name="clear" size={18} color="textTertiary" />
         </Pressable>

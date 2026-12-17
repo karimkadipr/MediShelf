@@ -6,6 +6,7 @@ import { Text } from '@/components/ui/text';
 import { Radius, Spacing, type ThemeColor } from '@/constants/theme';
 import { useLayout } from '@/hooks/use-layout';
 import { useTheme } from '@/hooks/use-theme';
+import { useI18n } from '@/i18n';
 
 /**
  * Grouped content, as in Shopify's product screens: white blocks on a grey canvas.
@@ -115,6 +116,7 @@ export function ListRow({
   separator,
 }: ListRowProps) {
   const theme = useTheme();
+  const { isRTL } = useI18n();
   const tone: ThemeColor = destructive ? 'danger' : 'text';
   return (
     <Pressable
@@ -127,7 +129,7 @@ export function ListRow({
         <View
           style={[
             styles.separator,
-            { backgroundColor: theme.border, left: icon ? 52 : Spacing.lg },
+            { backgroundColor: theme.border, start: icon ? 52 : Spacing.lg },
           ]}
         />
       )}
@@ -143,7 +145,13 @@ export function ListRow({
         )}
       </View>
       {value !== undefined && (
-        <Text variant="body" color={valueColor} tabular style={styles.value} numberOfLines={1}>
+        <Text
+          variant="body"
+          color={valueColor}
+          tabular
+          style={[styles.value, { textAlign: isRTL ? 'left' : 'right' }]}
+          numberOfLines={1}
+        >
           {value}
         </Text>
       )}
@@ -171,7 +179,7 @@ const styles = StyleSheet.create({
     paddingHorizontal: Spacing.lg,
     paddingVertical: Spacing.sm,
   },
-  separator: { position: 'absolute', top: 0, right: 0, height: StyleSheet.hairlineWidth },
+  separator: { position: 'absolute', top: 0, end: 0, height: StyleSheet.hairlineWidth },
   rowText: { flex: 1, gap: 1 },
-  value: { flexShrink: 1, textAlign: 'right' },
+  value: { flexShrink: 1 },
 });

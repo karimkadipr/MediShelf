@@ -1,0 +1,11 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1024 1024">
+  <!-- MediShelf: a capsule resting on a shelf -->
+  <g transform="translate(512 512) scale(1) translate(-512 -512)">
+    <mask id="g5"><rect width="1024" height="1024" fill="#fff"/>
+      <rect x="480" y="476" width="64" height="208" rx="18" fill="#000"/>
+      <rect x="408" y="548" width="208" height="64" rx="18" fill="#000"/>
+    </mask>
+    <rect x="404" y="232" width="216" height="92" rx="30" fill="#FFC247"/>
+    <rect x="352" y="344" width="320" height="448" rx="72" fill="#FFFFFF" mask="url(#g5)"/>
+  </g>
+</svg>

@@ -1,6 +1,7 @@
 import type { SQLiteDatabase } from 'expo-sqlite';
 
 import { notifyDataChanged } from '@/db/change-events';
+import { insertCategory, listCategories } from '@/db/category-repository';
 import { insertDrug } from '@/db/drug-repository';
 import { addDays, toISODate } from '@/lib/dates';
 
@@ -20,8 +21,27 @@ const SAMPLES: [string, string, number, number][] = [
   ['Loratadine 10 mg', 'Non-drowsy antihistamine. 10 tablets.', 500, 33],
 ];
 
+/** Sample categories and the drugs (by name prefix) in each; a drug can be in several. */
+const SAMPLE_CATEGORIES: [string, string[]][] = [
+  ['Anti-inflammatory', ['Ibuprofen']],
+  ['Pain & fever', ['Paracetamol', 'Ibuprofen']],
+  ['Antibiotics', ['Amoxicillin', 'Azithromycin']],
+  ['Allergy', ['Cetirizine', 'Loratadine']],
+  ['Chronic care', ['Metformin', 'Amlodipine', 'Insulin', 'Omeprazole']],
+];
+
+async function sampleCategoryIds(db: SQLiteDatabase): Promise<Map<string, string>> {
+  const existing = new Map((await listCategories(db)).map((c) => [c.name.toLowerCase(), c.id]));
+  const ids = new Map<string, string>();
+  for (const [name] of SAMPLE_CATEGORIES) {
+    ids.set(name, existing.get(name.toLowerCase()) ?? (await insertCategory(db, name)));
+  }
+  return ids;
+}
+
 export async function loadSampleData(db: SQLiteDatabase): Promise<void> {
   const today = new Date();
+  const categoryIds = await sampleCategoryIds(db);
   for (const [name, description, days, quantity] of SAMPLES) {
     await insertDrug(db, {
       name,
@@ -29,6 +49,9 @@ export async function loadSampleData(db: SQLiteDatabase): Promise<void> {
       expirationDate: toISODate(addDays(today, days)),
       quantity,
       photoFileNames: [],
+      categoryIds: SAMPLE_CATEGORIES.filter(([, drugs]) =>
+        drugs.some((prefix) => name.startsWith(prefix)),
+      ).map(([category]) => categoryIds.get(category)!),
     });
   }
   notifyDataChanged();

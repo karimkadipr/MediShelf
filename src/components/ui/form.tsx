@@ -14,6 +14,8 @@ import {
   StyleSheet,
   TextInput,
   View,
+  type AccessibilityRole,
+  type AccessibilityState,
   type StyleProp,
   type TextInputProps,
   type ViewStyle,
@@ -23,6 +25,7 @@ import { Icon } from '@/components/ui/icon';
 import { Text } from '@/components/ui/text';
 import { Radius, Spacing, type ThemeColor } from '@/constants/theme';
 import { useTheme } from '@/hooks/use-theme';
+import { useI18n } from '@/i18n';
 
 /**
  * Inset grouped forms (iOS Settings / modern Shopify admin): a small heading above a
@@ -98,12 +101,16 @@ export function FormRow({
   onPress,
   accessibilityLabel,
   accessibilityHint,
+  accessibilityRole,
+  accessibilityState,
   style,
 }: {
   children: ReactNode;
   onPress?: () => void;
   accessibilityLabel?: string;
   accessibilityHint?: string;
+  accessibilityRole?: AccessibilityRole;
+  accessibilityState?: AccessibilityState;
   style?: StyleProp<ViewStyle>;
 }) {
   const theme = useTheme();
@@ -112,7 +119,10 @@ export function FormRow({
       onPress={onPress}
       disabled={!onPress}
       accessible={!!accessibilityLabel || undefined}
-      accessibilityRole={onPress && accessibilityLabel ? 'button' : undefined}
+      accessibilityRole={
+        accessibilityRole ?? (onPress && accessibilityLabel ? 'button' : undefined)
+      }
+      accessibilityState={accessibilityState}
       accessibilityLabel={accessibilityLabel}
       accessibilityHint={accessibilityHint}
       style={({ pressed }) => [
@@ -152,6 +162,7 @@ export function FormField({
   onPress,
   children,
 }: FormFieldProps) {
+  const { t } = useI18n();
   const labelColor: ThemeColor = error ? 'danger' : focused ? 'focus' : 'textSecondary';
   return (
     <FormRow onPress={onPress}>
@@ -162,7 +173,7 @@ export function FormField({
             {label}
             {optional && (
               <Text variant="footnote" color="textTertiary">
-                {'  ·  Optional'}
+                {`  ·  ${t.common.optional}`}
               </Text>
             )}
           </Text>
@@ -179,10 +190,11 @@ export function FormField({
 /** Small "Required" pill: the one or two fields a form can't be saved without. */
 export function RequiredTag() {
   const theme = useTheme();
+  const { t } = useI18n();
   return (
     <View style={[styles.requiredTag, { backgroundColor: theme.warningSoft }]}>
       <Text variant="caption" weight="600" color="warning">
-        Required
+        {t.common.required}
       </Text>
     </View>
   );
@@ -254,6 +266,7 @@ export function FormInput({
   ...props
 }: Omit<TextInputProps, 'style'> & { ref?: Ref<FormInputHandle | null> }) {
   const theme = useTheme();
+  const { isRTL } = useI18n();
   return (
     <TextInput
       ref={ref}
@@ -263,7 +276,11 @@ export function FormInput({
       selectionColor={theme.focus}
       cursorColor={theme.focus}
       maxFontSizeMultiplier={1.6}
-      style={[styles.input, multiline && styles.multiline, { color: theme.text }]}
+      style={[
+        styles.input,
+        multiline && styles.multiline,
+        { color: theme.text, textAlign: isRTL ? 'right' : 'left' },
+      ]}
     />
   );
 }
@@ -305,7 +322,7 @@ const styles = StyleSheet.create({
     overflow: 'hidden',
   },
   cardError: { borderWidth: 1.5 },
-  separator: { height: StyleSheet.hairlineWidth, marginLeft: Spacing.lg },
+  separator: { height: StyleSheet.hairlineWidth, marginStart: Spacing.lg },
   row: {
     flexDirection: 'row',
     alignItems: 'center',

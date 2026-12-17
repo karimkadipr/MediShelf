@@ -1,0 +1,10 @@
+{
+  "ios": {
+    "CFBundleDisplayName": "MediShelf",
+    "NSCameraUsageDescription": "MediShelf uses the camera to photograph your drug packs.",
+    "NSPhotoLibraryUsageDescription": "MediShelf uses your photos so you can attach pictures of your drug packs."
+  },
+  "android": {
+    "app_name": "MediShelf"
+  }
+}

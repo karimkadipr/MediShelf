@@ -2,46 +2,83 @@
   "expo": {
     "name": "MediShelf",
     "slug": "MediShelf",
+    "description": "Pharmacy stock tracker: photos, quantities and expiry dates for every drug, with alerts for expired and soon-to-expire stock. Works offline; all data stays on the device. Available in English, French and Arabic.",
     "version": "1.0.0",
     "orientation": "default",
     "icon": "./assets/images/icon.png",
     "scheme": "medishelf",
     "userInterfaceStyle": "automatic",
+    "primaryColor": "#087F5B",
+    "backgroundColor": "#F1F1F1",
     "ios": {
       "icon": "./assets/expo.icon",
       "supportsTablet": true,
-      "bundleIdentifier": "com.medishelf.app"
+      "bundleIdentifier": "com.medishelf.app",
+      "buildNumber": "1",
+      "config": {
+        "usesNonExemptEncryption": false
+      },
+      "infoPlist": {
+        "CFBundleAllowMixedLocalizations": true
+      }
     },
     "android": {
       "adaptiveIcon": {
-        "backgroundColor": "#E6F4FE",
+        "backgroundColor": "#087F5B",
         "foregroundImage": "./assets/images/android-icon-foreground.png",
         "backgroundImage": "./assets/images/android-icon-background.png",
         "monochromeImage": "./assets/images/android-icon-monochrome.png"
       },
       "predictiveBackGestureEnabled": false,
-      "package": "com.medishelf.app"
+      "package": "com.medishelf.app",
+      "versionCode": 1,
+      "blockedPermissions": [
+        "android.permission.RECORD_AUDIO",
+        "android.permission.SYSTEM_ALERT_WINDOW"
+      ]
     },
     "web": {
       "output": "server",
-      "favicon": "./assets/images/favicon.png"
+      "favicon": "./assets/images/favicon.png",
+      "name": "MediShelf",
+      "shortName": "MediShelf",
+      "themeColor": "#087F5B",
+      "backgroundColor": "#F1F1F1"
+    },
+    "locales": {
+      "en": "./locales/en.json",
+      "fr": "./locales/fr.json",
+      "ar": "./locales/ar.json"
     },
     "plugins": [
       "expo-router",
       [
         "expo-splash-screen",
         {
-          "backgroundColor": "#208AEF",
+          "backgroundColor": "#087F5B",
           "image": "./assets/images/splash-icon.png",
-          "imageWidth": 76
+          "imageWidth": 200,
+          "resizeMode": "contain",
+          "dark": {
+            "backgroundColor": "#064E3B",
+            "image": "./assets/images/splash-icon.png"
+          }
         }
       ],
       "expo-sqlite",
       [
         "expo-image-picker",
         {
-          "photosPermission": "MediShelf needs access to your photos so you can attach pictures of your drugs.",
-          "cameraPermission": "MediShelf needs access to your camera so you can photograph your drugs."
+          "photosPermission": "MediShelf uses your photos so you can attach pictures of your drug packs.",
+          "cameraPermission": "MediShelf uses the camera to photograph your drug packs.",
+          "microphonePermission": false
+        }
+      ],
+      [
+        "expo-localization",
+        {
+          "supportedLocales": ["en", "fr", "ar"],
+          "supportsRTL": false
         }
       ]
     ],

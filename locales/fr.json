@@ -1,0 +1,10 @@
+{
+  "ios": {
+    "CFBundleDisplayName": "MediShelf",
+    "NSCameraUsageDescription": "MediShelf utilise l’appareil photo pour photographier vos boîtes de médicaments.",
+    "NSPhotoLibraryUsageDescription": "MediShelf accède à vos photos pour que vous puissiez joindre des images de vos boîtes de médicaments."
+  },
+  "android": {
+    "app_name": "MediShelf"
+  }
+}

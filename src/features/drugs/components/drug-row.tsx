@@ -8,6 +8,7 @@ import { STATUS_TONES, StatusPill } from '@/features/drugs/components/status-pil
 import { describeExpiry, getDrugStatus, isLowStock, statusLabel } from '@/features/drugs/status';
 import type { DrugSummary } from '@/features/drugs/types';
 import { useTheme } from '@/hooks/use-theme';
+import { useI18n } from '@/i18n';
 
 export const ROW_THUMB = 48;
 /** Where row separators start, so they line up with the text, not the thumbnail. */
@@ -26,25 +27,17 @@ type DrugRowProps = {
  */
 export const DrugRow = memo(function DrugRow({ drug, today, selected, onPress }: DrugRowProps) {
   const theme = useTheme();
+  const { t } = useI18n();
   const status = getDrugStatus(drug, today);
-  const expiry = describeExpiry(drug.expirationDate, today);
-  const stock = `${drug.quantity} in stock`;
-  const stockColor: ThemeColor = isLowStock(drug, today)
-    ? STATUS_TONES.lowStock.fg
-    : 'textSecondary';
-  const expiryColor: ThemeColor =
-    status === 'expired' || status === 'expiringSoon'
-      ? STATUS_TONES[status].fg
-      : drug.expirationDate
-        ? 'textSecondary'
-        : 'textTertiary';
+  const expiry = describeExpiry(drug.expirationDate, today, t);
+  const stock = t.row.inStock(drug.quantity);
 
   return (
     <Pressable
       onPress={() => onPress(drug.id)}
       accessibilityRole="button"
       accessibilityState={{ selected }}
-      accessibilityLabel={`${drug.name}. ${statusLabel(status, drug.quantity)}. ${stock}. ${expiry}.`}
+      accessibilityLabel={`${drug.name}. ${statusLabel(status, drug.quantity, t)}. ${stock}. ${expiry}.`}
       style={({ pressed }) => [
         styles.row,
         selected && { backgroundColor: theme.selected },
@@ -56,20 +49,38 @@ export const DrugRow = memo(function DrugRow({ drug, today, selected, onPress }:
         <Text variant="headline" numberOfLines={1}>
           {drug.name}
         </Text>
-        <Text variant="subhead" color="textSecondary" numberOfLines={1} tabular>
-          <Text variant="subhead" color={stockColor} tabular>
-            {stock}
-          </Text>
-          {'  ·  '}
-          <Text variant="subhead" color={expiryColor}>
-            {expiry}
-          </Text>
-        </Text>
+        <DrugMeta drug={drug} today={today} />
       </View>
       <StatusPill status={status} quantity={drug.quantity} />
     </Pressable>
   );
 });
+
+/** "12 in stock  ·  Expires in 3 months", with only the problematic part coloured. */
+export function DrugMeta({ drug, today }: { drug: DrugSummary; today: Date }) {
+  const { t } = useI18n();
+  const status = getDrugStatus(drug, today);
+  const stockColor: ThemeColor = isLowStock(drug, today)
+    ? STATUS_TONES.lowStock.fg
+    : 'textSecondary';
+  const expiryColor: ThemeColor =
+    status === 'expired' || status === 'expiringSoon'
+      ? STATUS_TONES[status].fg
+      : drug.expirationDate
+        ? 'textSecondary'
+        : 'textTertiary';
+  return (
+    <Text variant="subhead" color="textSecondary" numberOfLines={1} tabular>
+      <Text variant="subhead" color={stockColor} tabular>
+        {t.row.inStock(drug.quantity)}
+      </Text>
+      {'  ·  '}
+      <Text variant="subhead" color={expiryColor}>
+        {describeExpiry(drug.expirationDate, today, t)}
+      </Text>
+    </Text>
+  );
+}
 
 const styles = StyleSheet.create({
   row: {

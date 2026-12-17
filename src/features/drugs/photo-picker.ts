@@ -1,20 +1,19 @@
 import * as ImagePicker from 'expo-image-picker';
 import { Alert, Linking } from 'react-native';
 
+import { getStrings } from '@/i18n';
+
 const PICKER_QUALITY = 0.7;
 
 /** Opens the camera. Returns the new photo's URI in an array, or [] if cancelled or denied. */
 export async function capturePhoto(): Promise<string[]> {
   const permission = await ImagePicker.requestCameraPermissionsAsync();
   if (!permission.granted) {
-    Alert.alert(
-      'Camera access needed',
-      'Allow camera access in Settings to photograph your drugs.',
-      [
-        { text: 'Cancel', style: 'cancel' },
-        { text: 'Open Settings', onPress: () => void Linking.openSettings() },
-      ],
-    );
+    const t = getStrings();
+    Alert.alert(t.photos.cameraDeniedTitle, t.photos.cameraDeniedBody, [
+      { text: t.common.cancel, style: 'cancel' },
+      { text: t.common.openSettings, onPress: () => void Linking.openSettings() },
+    ]);
     return [];
   }
   const result = await ImagePicker.launchCameraAsync({
@@ -41,6 +40,7 @@ export async function choosePhotos(limit: number): Promise<string[]> {
 export function runPhotoAction(action: () => Promise<void>) {
   action().catch((error) => {
     console.error(error);
-    Alert.alert('Could not add photo', 'Please try again.');
+    const t = getStrings();
+    Alert.alert(t.photos.addFailed, t.common.tryAgain);
   });
 }

@@ -8,6 +8,7 @@ import { Radius, Spacing } from '@/constants/theme';
 import { PhotoViewer } from '@/features/drugs/components/photo-viewer';
 import { photoUri } from '@/features/drugs/photo-storage';
 import { useTheme } from '@/hooks/use-theme';
+import { useI18n } from '@/i18n';
 
 type PhotoGalleryProps = {
   fileNames: string[];
@@ -17,6 +18,7 @@ type PhotoGalleryProps = {
 /** Hero image carousel + thumbnail strip (Crate & Barrel style). Tap to view full screen. */
 export function PhotoGallery({ fileNames, maxHeight = 440 }: PhotoGalleryProps) {
   const theme = useTheme();
+  const { t } = useI18n();
   const listRef = useRef<FlatList<string>>(null);
   const [width, setWidth] = useState(0);
   const [index, setIndex] = useState(0);
@@ -28,7 +30,7 @@ export function PhotoGallery({ fileNames, maxHeight = 440 }: PhotoGalleryProps) 
       <View style={[styles.placeholder, { backgroundColor: theme.surfaceAlt }]}>
         <Icon name="photo" size={36} color="textTertiary" />
         <Text variant="subhead" color="textTertiary">
-          No photos
+          {t.photos.none}
         </Text>
       </View>
     );
@@ -42,7 +44,11 @@ export function PhotoGallery({ fileNames, maxHeight = 440 }: PhotoGalleryProps) 
   return (
     <View style={styles.container}>
       <View
-        style={[styles.hero, { backgroundColor: theme.surfaceAlt, height: height || undefined }]}
+        style={[
+          styles.hero,
+          // Paging offsets assume left-to-right, so the carousel keeps that order.
+          { backgroundColor: theme.surfaceAlt, height: height || undefined, direction: 'ltr' },
+        ]}
         onLayout={(e) => setWidth(Math.round(e.nativeEvent.layout.width))}
       >
         {width > 0 && (
@@ -64,7 +70,7 @@ export function PhotoGallery({ fileNames, maxHeight = 440 }: PhotoGalleryProps) 
                   setViewerOpen(true);
                 }}
                 accessibilityRole="imagebutton"
-                accessibilityLabel={`Photo ${i + 1} of ${fileNames.length}. Open full screen`}
+                accessibilityLabel={t.photos.open(i + 1, fileNames.length)}
               >
                 <Image
                   source={{ uri: photoUri(item) }}
@@ -103,7 +109,7 @@ export function PhotoGallery({ fileNames, maxHeight = 440 }: PhotoGalleryProps) 
               key={f}
               onPress={() => goTo(i)}
               accessibilityRole="button"
-              accessibilityLabel={`Show photo ${i + 1}`}
+              accessibilityLabel={t.photos.show(i + 1)}
               accessibilityState={{ selected: i === index }}
               style={[styles.thumb, { borderColor: i === index ? theme.text : 'transparent' }]}
             >

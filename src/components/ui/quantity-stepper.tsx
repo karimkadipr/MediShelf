@@ -5,6 +5,7 @@ import { Platform, StyleSheet, TextInput, View } from 'react-native';
 import { IconButton } from '@/components/ui/icon-button';
 import { ControlHeight, Radius, Spacing } from '@/constants/theme';
 import { useTheme } from '@/hooks/use-theme';
+import { useI18n } from '@/i18n';
 
 type QuantityStepperProps = {
   value: number;
@@ -22,9 +23,11 @@ export function QuantityStepper({
   onChange,
   min = 0,
   max = MAX_QUANTITY,
-  label = 'Quantity',
+  label: labelProp,
 }: QuantityStepperProps) {
   const theme = useTheme();
+  const { t } = useI18n();
+  const label = labelProp ?? t.form.quantity;
   const [draft, setDraft] = useState<string | null>(null);
 
   const step = (delta: number) => {
@@ -34,12 +37,16 @@ export function QuantityStepper({
     onChange(next);
   };
 
-  const commitDraft = () => {
-    if (draft === null) return;
-    const parsed = parseInt(draft, 10);
+  // Every keystroke updates the value right away, so tapping Save while the
+  // field still has focus (no blur yet) never loses the number just typed.
+  const changeDraft = (text: string) => {
+    const digits = text.replace(/[^0-9]/g, '');
+    setDraft(digits);
+    const parsed = parseInt(digits, 10);
     if (!Number.isNaN(parsed)) onChange(Math.min(max, Math.max(min, parsed)));
-    setDraft(null);
   };
+
+  const commitDraft = () => setDraft(null);
 
   return (
     <View
@@ -57,11 +64,11 @@ export function QuantityStepper({
         iconSize={20}
         onPress={() => step(-1)}
         disabled={value <= min}
-        accessibilityLabel={`Decrease ${label.toLowerCase()}`}
+        accessibilityLabel={t.form.decrease(label)}
       />
       <TextInput
         value={draft ?? String(value)}
-        onChangeText={(text) => setDraft(text.replace(/[^0-9]/g, ''))}
+        onChangeText={changeDraft}
         onFocus={() => setDraft(String(value))}
         onBlur={commitDraft}
         onSubmitEditing={commitDraft}
@@ -72,7 +79,7 @@ export function QuantityStepper({
         maxFontSizeMultiplier={1.4}
         selectionColor={theme.link}
         style={[styles.input, { color: theme.text, backgroundColor: theme.surfaceAlt }]}
-        accessibilityLabel={`${label} value`}
+        accessibilityLabel={t.form.valueOf(label)}
       />
       <IconButton
         icon="add"
@@ -81,7 +88,7 @@ export function QuantityStepper({
         iconSize={20}
         onPress={() => step(1)}
         disabled={value >= max}
-        accessibilityLabel={`Increase ${label.toLowerCase()}`}
+        accessibilityLabel={t.form.increase(label)}
       />
     </View>
   );

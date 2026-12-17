@@ -44,6 +44,20 @@ const MIGRATIONS: string[] = [
   ALTER TABLE drugs_new RENAME TO drugs;
   CREATE INDEX idx_drugs_expiration ON drugs (expiration_date);
   `,
+  // 3: user-defined categories. A drug can be in any number of them.
+  `
+  CREATE TABLE categories (
+    id TEXT PRIMARY KEY NOT NULL,
+    name TEXT NOT NULL COLLATE NOCASE UNIQUE,
+    created_at TEXT NOT NULL
+  );
+  CREATE TABLE drug_categories (
+    drug_id TEXT NOT NULL REFERENCES drugs (id) ON DELETE CASCADE,
+    category_id TEXT NOT NULL REFERENCES categories (id) ON DELETE CASCADE,
+    PRIMARY KEY (drug_id, category_id)
+  );
+  CREATE INDEX idx_drug_categories_category ON drug_categories (category_id);
+  `,
 ];
 
 export async function migrateDatabase(db: SQLiteDatabase): Promise<void> {

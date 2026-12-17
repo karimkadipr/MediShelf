@@ -12,6 +12,11 @@ import { ScreenHeader } from '@/components/ui/screen-header';
 import { ListRow, Section, SectionStack } from '@/components/ui/section';
 import { Text } from '@/components/ui/text';
 import { Radius, Spacing, type ThemeColor } from '@/constants/theme';
+import { setDrugCategories } from '@/features/categories/category-service';
+import { CategoryPicker } from '@/features/categories/components/category-picker';
+import { CategoryTags } from '@/features/categories/components/category-tags';
+import { useCategories } from '@/features/categories/hooks';
+import { categoryNames } from '@/features/categories/names';
 import { PhotoGallery } from '@/features/drugs/components/photo-gallery';
 import { STATUS_TONES, StatusPill } from '@/features/drugs/components/status-pill';
 import { removeDrug, setDrugQuantity } from '@/features/drugs/drug-service';
@@ -25,6 +30,7 @@ import {
 } from '@/features/drugs/status';
 import { formatDate, formatTimestamp } from '@/lib/dates';
 import { useTheme } from '@/hooks/use-theme';
+import { useI18n, type Strings } from '@/i18n';
 
 type DrugDetailProps = {
   id: string;
@@ -35,16 +41,13 @@ type DrugDetailProps = {
 };
 
 /** Polaris banners for statuses that need action. */
-const BANNERS: Partial<Record<DrugStatus, { title: string; message: string }>> = {
-  expired: {
-    title: 'Do not dispense',
-    message: 'This drug has expired. Take it off the shelf and dispose of it safely.',
-  },
-  expiringSoon: {
-    title: 'Use this stock first',
-    message: 'Sell or return it before it expires.',
-  },
-};
+function bannerFor(status: DrugStatus, t: Strings): { title: string; message: string } | null {
+  if (status === 'expired')
+    return { title: t.detail.expiredBannerTitle, message: t.detail.expiredBannerMessage };
+  if (status === 'expiringSoon')
+    return { title: t.detail.soonBannerTitle, message: t.detail.soonBannerMessage };
+  return null;
+}
 
 /** Scroll distance after which the drug name moves into the header. */
 const TITLE_SCROLL_THRESHOLD = 140;
@@ -54,12 +57,15 @@ export function DrugDetail({ id, onBack, onEdit, onDeleted }: DrugDetailProps) {
   const db = useSQLiteContext();
   const insets = useSafeAreaInsets();
   const today = useToday();
+  const { t } = useI18n();
   const drug = useDrug(id);
   const [pendingQty, setPendingQty] = useState<number | null>(null);
   const [scrolled, setScrolled] = useState(false);
+  const [categoriesOpen, setCategoriesOpen] = useState(false);
+  const { categories } = useCategories();
 
   const back = onBack && (
-    <IconButton icon="chevronLeft" onPress={onBack} accessibilityLabel="Back to inventory" />
+    <IconButton icon="chevronLeft" onPress={onBack} accessibilityLabel={t.detail.back} />
   );
 
   if (!drug) {
@@ -69,7 +75,7 @@ export function DrugDetail({ id, onBack, onEdit, onDeleted }: DrugDetailProps) {
         {drug === undefined ? (
           <ActivityIndicator style={styles.loading} color={theme.textSecondary} />
         ) : (
-          <EmptyState icon="pill" title="Drug not found" message="It may have been deleted." />
+          <EmptyState icon="pill" title={t.detail.notFound} message={t.detail.notFoundMessage} />
         )}
       </View>
     );
@@ -78,7 +84,7 @@ export function DrugDetail({ id, onBack, onEdit, onDeleted }: DrugDetailProps) {
   const status = getDrugStatus(drug, today);
   const quantity = pendingQty ?? drug.quantity;
   const live = { ...drug, quantity };
-  const banner = BANNERS[status];
+  const banner = bannerFor(status, t);
   const expiryTone: ThemeColor =
     status === 'expired' || status === 'expiringSoon' ? STATUS_TONES[status].fg : 'textSecondary';
   const edit = () => {
@@ -87,26 +93,22 @@ export function DrugDetail({ id, onBack, onEdit, onDeleted }: DrugDetailProps) {
   };
 
   const confirmDelete = () => {
-    Alert.alert(
-      `Delete “${drug.name}”?`,
-      'This permanently removes the drug and its photos from this device.',
-      [
-        { text: 'Cancel', style: 'cancel' },
-        {
-          text: 'Delete',
-          style: 'destructive',
-          onPress: async () => {
-            try {
-              await removeDrug(db, drug.id);
-              onDeleted();
-            } catch (error) {
-              console.error(error);
-              Alert.alert('Could not delete', 'Something went wrong. Please try again.');
-            }
-          },
+    Alert.alert(t.detail.deleteTitle(drug.name), t.detail.deleteMessage, [
+      { text: t.common.cancel, style: 'cancel' },
+      {
+        text: t.common.delete,
+        style: 'destructive',
+        onPress: async () => {
+          try {
+            await removeDrug(db, drug.id);
+            onDeleted();
+          } catch (error) {
+            console.error(error);
+            Alert.alert(t.detail.deleteFailed, t.common.somethingWrong);
+          }
         },
-      ],
-    );
+      },
+    ]);
   };
 
   const changeQuantity = (next: number) => {
@@ -114,16 +116,24 @@ export function DrugDetail({ id, onBack, onEdit, onDeleted }: DrugDetailProps) {
     setDrugQuantity(db, drug.id, next).catch((error) => {
       console.error(error);
       setPendingQty(null);
-      Alert.alert('Could not update quantity', 'Please try again.');
+      Alert.alert(t.detail.quantityFailed, t.common.tryAgain);
+    });
+  };
+
+  const names = categoryNames(drug.categoryIds, categories);
+  const changeCategories = (ids: string[]) => {
+    setDrugCategories(db, drug.id, ids).catch((error) => {
+      console.error(error);
+      Alert.alert(t.categories.saveFailed, t.common.tryAgain);
     });
   };
 
   const stockNote = isExpired(live, today)
     ? null
     : quantity === 0
-      ? { text: 'Out of stock. Reorder now.', color: STATUS_TONES.lowStock.fg }
+      ? { text: t.detail.outOfStockNote, color: STATUS_TONES.lowStock.fg }
       : isLowStock(live, today)
-        ? { text: 'Running low. Consider reordering.', color: STATUS_TONES.lowStock.fg }
+        ? { text: t.detail.lowStockNote, color: STATUS_TONES.lowStock.fg }
         : null;
 
   return (
@@ -136,7 +146,7 @@ export function DrugDetail({ id, onBack, onEdit, onDeleted }: DrugDetailProps) {
         left={back}
         right={
           <Button
-            label="Edit"
+            label={t.common.edit}
             variant="secondary"
             size="sm"
             onPress={edit}
@@ -181,11 +191,15 @@ export function DrugDetail({ id, onBack, onEdit, onDeleted }: DrugDetailProps) {
             )}
           </Section>
 
-          <Section title="Stock & expiry" subtitle="Stock changes save automatically" flush>
+          <Section title={t.detail.stockSection} subtitle={t.detail.stockSectionNote} flush>
             <ListRow
-              label="In stock"
+              label={t.detail.inStock}
               trailing={
-                <QuantityStepper value={quantity} onChange={changeQuantity} label="Stock" />
+                <QuantityStepper
+                  value={quantity}
+                  onChange={changeQuantity}
+                  label={t.detail.stock}
+                />
               }
             />
             {stockNote && (
@@ -198,11 +212,13 @@ export function DrugDetail({ id, onBack, onEdit, onDeleted }: DrugDetailProps) {
             )}
             <ListRow
               separator
-              label="Expiration date"
-              value={drug.expirationDate ? formatDate(drug.expirationDate) : 'Add'}
+              label={t.detail.expirationDate}
+              value={drug.expirationDate ? formatDate(drug.expirationDate, t.months) : t.common.add}
               valueColor={drug.expirationDate ? 'text' : 'link'}
               detail={
-                drug.expirationDate ? describeExpiry(drug.expirationDate, today) : 'Not recorded'
+                drug.expirationDate
+                  ? describeExpiry(drug.expirationDate, today, t)
+                  : t.detail.notRecorded
               }
               detailColor={drug.expirationDate ? expiryTone : 'textTertiary'}
               onPress={drug.expirationDate ? undefined : edit}
@@ -210,24 +226,51 @@ export function DrugDetail({ id, onBack, onEdit, onDeleted }: DrugDetailProps) {
           </Section>
 
           <Section
-            title="Description"
-            action={{ label: drug.description ? 'Edit' : 'Add', onPress: edit }}
+            title={t.categories.title}
+            action={{
+              label: names.length > 0 ? t.common.edit : t.common.add,
+              onPress: () => setCategoriesOpen(true),
+            }}
+          >
+            {names.length > 0 ? (
+              <CategoryTags names={names} />
+            ) : (
+              <Text variant="body" color="textTertiary">
+                {t.categories.noneAssigned}
+              </Text>
+            )}
+          </Section>
+
+          <Section
+            title={t.detail.description}
+            action={{ label: drug.description ? t.common.edit : t.common.add, onPress: edit }}
           >
             <Text variant="body" color={drug.description ? 'text' : 'textTertiary'} selectable>
-              {drug.description || 'No description yet.'}
+              {drug.description || t.detail.noDescription}
             </Text>
           </Section>
 
-          <Section title="History" flush>
-            <ListRow label="Added" value={formatTimestamp(drug.createdAt)} />
-            <ListRow separator label="Last updated" value={formatTimestamp(drug.updatedAt)} />
+          <Section title={t.detail.history} flush>
+            <ListRow label={t.detail.added} value={formatTimestamp(drug.createdAt, t.months)} />
+            <ListRow
+              separator
+              label={t.detail.updated}
+              value={formatTimestamp(drug.updatedAt, t.months)}
+            />
           </Section>
 
           <Section flush>
-            <ListRow label="Delete drug" icon="trash" destructive onPress={confirmDelete} />
+            <ListRow label={t.detail.deleteDrug} icon="trash" destructive onPress={confirmDelete} />
           </Section>
         </SectionStack>
       </ScrollView>
+
+      <CategoryPicker
+        visible={categoriesOpen}
+        selectedIds={drug.categoryIds}
+        onClose={() => setCategoriesOpen(false)}
+        onDone={changeCategories}
+      />
     </View>
   );
 }

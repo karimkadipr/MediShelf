@@ -25,6 +25,28 @@ In the output, you'll find options to open the app in a
 
 You can start developing by editing the files inside the **src/app** directory. This project uses [file-based routing](https://docs.expo.dev/router/introduction).
 
+## Build the Android app
+
+Builds run in the cloud with [EAS Build](https://docs.expo.dev/build/introduction/). The profiles are in `eas.json`.
+
+One-time setup: sign in and link the project to your Expo account. On the first build, EAS offers to create the Android signing key and stores it for you. Keep using that key: the Play Store only accepts updates signed with the same key.
+
+```bash
+npx eas-cli@latest login
+npx eas-cli@latest init
+```
+
+| You want                                  | Command                                                    | Output |
+| ----------------------------------------- | ---------------------------------------------------------- | ------ |
+| An APK to install directly on phones      | `npx eas-cli@latest build -p android --profile preview`    | `.apk` |
+| An AAB to upload to the Google Play Store | `npx eas-cli@latest build -p android --profile production` | `.aab` |
+
+`production` raises `android.versionCode` in `app.json` on every build, as the Play Store requires. Raise `version` yourself when you release a new version.
+
+### App icon and splash screen
+
+The icon and splash images in `assets/images` and the iOS icon in `assets/expo.icon` all come from one flat glyph: a white medicine bottle with an amber cap on brand green (`#087F5B`). The splash colours are set in the `expo-splash-screen` plugin in `app.json`. Icon and splash changes only show in a build, not in Expo Go.
+
 ## Get a fresh project
 
 When you're ready, run:

@@ -3,6 +3,7 @@ import type { StyleProp, ViewStyle } from 'react-native';
 
 import type { ThemeColor } from '@/constants/theme';
 import { useTheme } from '@/hooks/use-theme';
+import { useI18n } from '@/i18n';
 
 /** SF Symbols on iOS, Material Symbols on Android/web. */
 const ICONS = {
@@ -35,9 +36,17 @@ const ICONS = {
   trash: { ios: 'trash', android: 'delete', web: 'delete' },
   more: { ios: 'ellipsis', android: 'more_horiz', web: 'more_horiz' },
   stack: { ios: 'square.stack.3d.up', android: 'library_add', web: 'library_add' },
+  settings: { ios: 'gearshape', android: 'settings', web: 'settings' },
+  language: { ios: 'globe', android: 'language', web: 'language' },
+  lock: { ios: 'lock.shield', android: 'shield_lock', web: 'shield_lock' },
+  search2: { ios: 'text.magnifyingglass', android: 'manage_search', web: 'manage_search' },
+  tag: { ios: 'tag', android: 'label', web: 'label' },
 } as const satisfies Record<string, SymbolViewProps['name']>;
 
 export type IconName = keyof typeof ICONS;
+
+/** Arrows that point "forward" or "back" mirror in right-to-left languages. */
+const DIRECTIONAL: ReadonlySet<IconName> = new Set(['chevronRight', 'chevronLeft']);
 
 type IconProps = {
   name: IconName;
@@ -58,13 +67,18 @@ export function Icon({
   style,
 }: IconProps) {
   const theme = useTheme();
+  const { isRTL } = useI18n();
   return (
     <SymbolView
       name={ICONS[name]}
       size={size}
       tintColor={tint ?? theme[color]}
       weight={weight}
-      style={[{ width: size, height: size }, style]}
+      style={[
+        { width: size, height: size },
+        isRTL && DIRECTIONAL.has(name) && { transform: [{ scaleX: -1 }] },
+        style,
+      ]}
     />
   );
 }

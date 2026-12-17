@@ -7,6 +7,7 @@ import { IconButton } from '@/components/ui/icon-button';
 import { Text } from '@/components/ui/text';
 import { Spacing } from '@/constants/theme';
 import { photoUri } from '@/features/drugs/photo-storage';
+import { useI18n } from '@/i18n';
 
 type PhotoViewerProps = {
   fileNames: string[];
@@ -19,6 +20,7 @@ type PhotoViewerProps = {
 export function PhotoViewer({ fileNames, initialIndex, visible, onClose }: PhotoViewerProps) {
   const { width, height } = useWindowDimensions();
   const insets = useSafeAreaInsets();
+  const { t } = useI18n();
   const [index, setIndex] = useState(initialIndex);
 
   return (
@@ -65,7 +67,7 @@ export function PhotoViewer({ fileNames, initialIndex, visible, onClose }: Photo
           <IconButton
             icon="close"
             onPress={onClose}
-            accessibilityLabel="Close photo"
+            accessibilityLabel={t.photos.closePhoto}
             style={styles.closeButton}
           />
         </View>
@@ -75,7 +77,8 @@ export function PhotoViewer({ fileNames, initialIndex, visible, onClose }: Photo
 }
 
 const styles = StyleSheet.create({
-  container: { flex: 1, backgroundColor: '#000' },
+  // Paging offsets assume left-to-right, so the viewer keeps that order.
+  container: { flex: 1, backgroundColor: '#000', direction: 'ltr' },
   topBar: {
     position: 'absolute',
     left: Spacing.lg,
